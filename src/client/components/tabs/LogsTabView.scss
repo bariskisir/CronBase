@@ -1,80 +1,7 @@
 @use "../../styles/mixins" as *;
 
 .logs-tab {
-  display: grid;
-  grid-template-columns: 300px 1fr;
-  flex: 1;
-  min-height: 0;
-
-  @include below-md {
-    grid-template-columns: 1fr;
-    grid-template-rows: 220px 1fr;
-  }
-
-  &__sidebar {
-    display: flex;
-    flex-direction: column;
-    min-height: 0;
-    border-right: 1px solid var(--border);
-    background: var(--bg-shell);
-
-    @include below-md {
-      border-right: none;
-      border-bottom: 1px solid var(--border);
-    }
-  }
-
-  &__sidebar-head {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    height: $toolbar-height;
-    padding: 0 10px 0 14px;
-    border-bottom: 1px solid var(--border);
-    flex-shrink: 0;
-  }
-
-  &__sidebar-title {
-    @include overline;
-    display: inline-flex;
-    align-items: center;
-    gap: 6px;
-    color: var(--text-strong);
-
-    span {
-      color: var(--text-faint);
-      font-variant-numeric: tabular-nums;
-    }
-  }
-
-  &__sidebar-actions {
-    display: flex;
-    align-items: center;
-    gap: 2px;
-  }
-
-  &__run-list {
-    flex: 1;
-    min-height: 0;
-    overflow-y: auto;
-    display: flex;
-    flex-direction: column;
-    gap: 2px;
-    padding: 6px;
-  }
-
-  &__center {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    flex: 1;
-  }
-
   &__detail {
-    display: flex;
-    flex-direction: column;
-    min-width: 0;
-    min-height: 0;
     background: var(--bg-inset);
   }
 
@@ -84,7 +11,7 @@
     justify-content: space-between;
     gap: $space-3;
     min-height: $toolbar-height;
-    padding: 6px $space-4;
+    padding: $space-1-5 $space-4;
     border-bottom: 1px solid var(--border);
     background: var(--bg-surface);
     flex-wrap: wrap;
@@ -94,73 +21,76 @@
   &__run-summary {
     display: flex;
     align-items: center;
-    gap: 8px;
+    gap: $space-2;
     min-width: 0;
   }
 
   &__run-id {
-    @include mono($text-sm);
+    @include mono($text-xs);
     font-weight: 600;
     color: var(--text-strong);
   }
 
   &__run-meta {
     @include truncate;
+    @include tabular-nums;
     font-size: $text-xs;
     color: var(--text-muted);
   }
 
-  &__pager-footer {
+  &__toolbar-controls {
     display: flex;
     align-items: center;
-    justify-content: space-between;
+    gap: $space-1-5;
+    flex-wrap: wrap;
+  }
+
+  &__error-banner {
+    display: flex;
+    align-items: flex-start;
     gap: $space-2;
-    height: 36px;
-    padding: 0 $space-3;
-    border-top: 1px solid var(--border);
-    background: var(--bg-surface);
+    padding: $space-2 $space-4;
+    border-bottom: 1px solid color-mix(in srgb, var(--danger) 35%, var(--border));
+    background: var(--danger-soft);
+    color: var(--danger);
     font-size: $text-xs;
-    color: var(--text-muted);
-    font-variant-numeric: tabular-nums;
+    line-height: 1.5;
     flex-shrink: 0;
-  }
 
-  &__pager-controls {
-    display: flex;
-    align-items: center;
-    gap: 6px;
+    svg {
+      flex-shrink: 0;
+      margin-top: 2px;
+    }
+
+    span {
+      @include mono($text-xs);
+      word-break: break-word;
+    }
   }
 }
 
 .run-item {
-  @include reset-button;
-  @include transition(background-color);
+  @include list-row;
   display: flex;
   flex-direction: column;
   gap: 5px;
-  width: 100%;
-  padding: 8px 10px;
-  border-radius: $radius-sm;
-  text-align: left;
+  padding: $space-2 $space-2-5;
 
-  &:hover {
-    background: var(--bg-hover);
-  }
-
-  &--active {
-    background: var(--bg-active);
+  &--active,
+  &--active:hover {
+    @include list-row-active;
   }
 
   &__top {
     display: flex;
     align-items: center;
-    gap: 6px;
+    gap: $space-1-5;
   }
 
   &__trigger {
     display: inline-flex;
     align-items: center;
-    gap: 4px;
+    gap: $space-1;
     font-size: $text-xs;
     color: var(--text-muted);
   }
@@ -168,7 +98,7 @@
   &__duration {
     margin-left: auto;
     @include mono($text-xs);
-    font-variant-numeric: tabular-nums;
+    @include tabular-nums;
     color: var(--text-strong);
   }
 
@@ -178,6 +108,6 @@
     justify-content: space-between;
     font-size: $text-xs;
     color: var(--text-faint);
-    font-variant-numeric: tabular-nums;
+    @include tabular-nums;
   }
 }

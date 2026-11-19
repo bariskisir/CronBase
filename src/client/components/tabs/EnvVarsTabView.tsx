@@ -1,11 +1,12 @@
-import { useCallback, useEffect, useState, type FormEvent } from "react";
-import { Check, Copy, Eye, EyeOff, KeyRound, Pencil, Plus, Trash2, X } from "lucide-react";
+import { useCallback, useEffect, useState, type FormEvent, type KeyboardEvent } from "react";
+import { Check, Copy, Eye, EyeOff, Pencil, Plus, Trash2, X } from "lucide-react";
 import type { EnvVar } from "../../../shared/types/api";
 import { api, errorMessage } from "../../api/client";
 import { useConfirm } from "../../context/ConfirmContext";
 import { useTheme } from "../../context/ThemeContext";
 import { useToast } from "../../context/ToastContext";
-import { Badge, Button, EmptyState, IconButton, Panel, Spinner, TextInput } from "../ui";
+import { useCopyToClipboard } from "../../utils/useCopyToClipboard";
+import { Badge, Button, EmptyState, IconButton, Panel, SkeletonList, TextInput } from "../ui";
 import "./EnvVarsTabView.scss";
 
 interface EnvVarsTabViewProps {
@@ -16,6 +17,7 @@ export function EnvVarsTabView({ projectId }: EnvVarsTabViewProps) {
   const { maskCredentials } = useTheme();
   const toast = useToast();
   const confirm = useConfirm();
+  const copy = useCopyToClipboard();
 
   const [vars, setVars] = useState<EnvVar[]>([]);
   const [loading, setLoading] = useState(true);
@@ -80,9 +82,11 @@ export function EnvVarsTabView({ projectId }: EnvVarsTabViewProps) {
   };
 
   const handleSaveEdit = async (id: string) => {
+    const trimmedKey = editKey.trim();
+    if (!trimmedKey || savingEdit) return;
     setSavingEdit(true);
     try {
-      const updated = await api.env.update(projectId, id, { key: editKey.trim(), value: editValue });
+      const updated = await api.env.update(projectId, id, { key: trimmedKey, value: editValue });
       setVars((current) => current.map((v) => (v.id === id ? updated : v)).sort((a, b) => a.key.localeCompare(b.key)));
       setEditingId(null);
       toast.success(`Updated "${updated.key}"`);
@@ -90,6 +94,16 @@ export function EnvVarsTabView({ projectId }: EnvVarsTabViewProps) {
       toast.error(errorMessage(error));
     } finally {
       setSavingEdit(false);
+    }
+  };
+
+  const handleEditKeyDown = (event: KeyboardEvent<HTMLInputElement>, id: string) => {
+    if (event.key === "Escape") {
+      event.preventDefault();
+      setEditingId(null);
+    } else if (event.key === "Enter") {
+      event.preventDefault();
+      void handleSaveEdit(id);
     }
   };
 
@@ -115,136 +129,163 @@ export function EnvVarsTabView({ projectId }: EnvVarsTabViewProps) {
     }
   };
 
-  const handleCopy = async (value: string, key: string) => {
-    try {
-      await navigator.clipboard.writeText(value);
-      toast.info(`Copied ${key}`);
-    } catch {
-      toast.error("Failed to copy to clipboard");
-    }
-  };
-
   return (
     <div className="env-tab">
-      <Panel title="Environment Variables">
-        <form className="env-create" onSubmit={(event) => void handleAdd(event)}>
-          <TextInput
-            mono
-            placeholder="KEY"
-            value={newKey}
-            onChange={(event) => setNewKey(event.target.value)}
-            required
-          />
-          <TextInput mono placeholder="Value" value={newValue} onChange={(event) => setNewValue(event.target.value)} />
-          <Button type="submit" variant="primary" icon={<Plus size={14} />} loading={adding} disabled={!newKey.trim()}>
-            {adding ? "Adding…" : "Add Variable"}
-          </Button>
-        </form>
+      <div className="env-tab__container">
+        <Panel
+          title={
+            <>
+              Environment Variables
+              {!loading && <Badge mono>{vars.length}</Badge>}
+            </>
+          }
+          description={
+            <>
+              Injected into <code>process.env</code> for every execution of this project.
+              {maskCredentials ? " Values are masked by your preference." : ""}
+            </>
+          }
+        >
+          <form className="env-create" onSubmit={(event) => void handleAdd(event)}>
+            <TextInput
+              mono
+              placeholder="Key"
+              aria-label="Variable key"
+              value={newKey}
+              onChange={(event) => setNewKey(event.target.value)}
+              required
+            />
+            <TextInput
+              mono
+              placeholder="Value"
+              aria-label="Variable value"
+              value={newValue}
+              onChange={(event) => setNewValue(event.target.value)}
+            />
+            <Button
+              type="submit"
+              variant="primary"
+              icon={<Plus size={14} />}
+              loading={adding}
+              disabled={!newKey.trim()}
+            >
+              {adding ? "Adding…" : "Add variable"}
+            </Button>
+          </form>
 
-        <div className="env-list">
-          {loading ? (
-            <div className="env-list__loading">
-              <Spinner />
-            </div>
-          ) : vars.length === 0 ? (
-            <EmptyState compact description="No environment variables configured" />
-          ) : (
-            vars.map((item) => {
-              const isEditing = editingId === item.id;
-              const isRevealed = !maskCredentials || revealedIds.has(item.id);
+          <div className="env-list">
+            {loading ? (
+              <SkeletonList rows={4} />
+            ) : vars.length === 0 ? (
+              <EmptyState
+                compact
+                title="No environment variables"
+                description="Add a key and value above to expose secrets or config via process.env."
+              />
+            ) : (
+              vars.map((item) => {
+                const isEditing = editingId === item.id;
+                const isRevealed = !maskCredentials || revealedIds.has(item.id);
 
-              if (isEditing) {
+                if (isEditing) {
+                  return (
+                    <div key={item.id} className="env-row env-row--editing">
+                      <TextInput
+                        mono
+                        value={editKey}
+                        onChange={(event) => setEditKey(event.target.value)}
+                        onKeyDown={(event) => handleEditKeyDown(event, item.id)}
+                        placeholder="Key"
+                        aria-label="Edit variable key"
+                      />
+                      <TextInput
+                        mono
+                        value={editValue}
+                        onChange={(event) => setEditValue(event.target.value)}
+                        onKeyDown={(event) => handleEditKeyDown(event, item.id)}
+                        placeholder="Value"
+                        aria-label="Edit variable value"
+                        autoFocus
+                      />
+                      <div className="env-row__actions env-row__actions--visible">
+                        <Button
+                          variant="primary"
+                          size="sm"
+                          icon={<Check size={13} />}
+                          loading={savingEdit}
+                          disabled={!editKey.trim()}
+                          onClick={() => void handleSaveEdit(item.id)}
+                        >
+                          Save
+                        </Button>
+                        <IconButton
+                          size="sm"
+                          label="Cancel"
+                          icon={<X size={14} />}
+                          disabled={savingEdit}
+                          onClick={() => setEditingId(null)}
+                        />
+                      </div>
+                    </div>
+                  );
+                }
+
                 return (
-                  <div key={item.id} className="env-row env-row--editing">
-                    <TextInput
-                      mono
-                      value={editKey}
-                      onChange={(event) => setEditKey(event.target.value)}
-                      placeholder="KEY"
-                    />
-                    <TextInput
-                      mono
-                      value={editValue}
-                      onChange={(event) => setEditValue(event.target.value)}
-                      placeholder="Value"
-                      autoFocus
-                    />
+                  <div key={item.id} className="env-row">
+                    <div className="env-row__key">
+                      <code title={item.key}>{item.key}</code>
+                    </div>
+
+                    <div className="env-row__value">
+                      {item.value === "" ? (
+                        <Badge tone="warning">Empty</Badge>
+                      ) : (
+                        <code className="env-row__secret" title={isRevealed ? item.value : undefined}>
+                          {isRevealed ? item.value : "••••••••••••••••••••"}
+                        </code>
+                      )}
+                    </div>
+
                     <div className="env-row__actions">
-                      <Button
-                        variant="primary"
-                        size="sm"
-                        icon={<Check size={13} />}
-                        loading={savingEdit}
-                        onClick={() => void handleSaveEdit(item.id)}
-                      >
-                        Save
-                      </Button>
+                      {item.value !== "" && (
+                        <>
+                          {maskCredentials && (
+                            <IconButton
+                              size="sm"
+                              label={isRevealed ? "Hide value" : "Reveal value"}
+                              icon={isRevealed ? <EyeOff size={14} /> : <Eye size={14} />}
+                              onClick={() => toggleReveal(item.id)}
+                            />
+                          )}
+                          <IconButton
+                            size="sm"
+                            label="Copy value"
+                            icon={<Copy size={14} />}
+                            onClick={() => void copy(item.value, `Copied ${item.key}`)}
+                          />
+                        </>
+                      )}
                       <IconButton
                         size="sm"
-                        label="Cancel"
-                        icon={<X size={14} />}
-                        disabled={savingEdit}
-                        onClick={() => setEditingId(null)}
+                        label="Edit variable"
+                        icon={<Pencil size={14} />}
+                        onClick={() => startEdit(item)}
+                      />
+                      <IconButton
+                        size="sm"
+                        tone="danger"
+                        label="Delete variable"
+                        icon={<Trash2 size={14} />}
+                        onClick={() => void handleDelete(item)}
                       />
                     </div>
                   </div>
                 );
-              }
-
-              return (
-                <div key={item.id} className="env-row">
-                  <div className="env-row__key">
-                    <KeyRound size={13} className="env-row__key-icon" />
-                    <code>{item.key}</code>
-                  </div>
-
-                  <div className="env-row__value">
-                    {item.value === "" ? (
-                      <Badge tone="warning">Empty</Badge>
-                    ) : (
-                      <code className="env-row__secret">{isRevealed ? item.value : "••••••••••••••••••••"}</code>
-                    )}
-                  </div>
-
-                  <div className="env-row__actions">
-                    {item.value !== "" && (
-                      <>
-                        {maskCredentials && (
-                          <IconButton
-                            size="sm"
-                            label={isRevealed ? "Hide value" : "Reveal value"}
-                            icon={isRevealed ? <EyeOff size={14} /> : <Eye size={14} />}
-                            onClick={() => toggleReveal(item.id)}
-                          />
-                        )}
-                        <IconButton
-                          size="sm"
-                          label="Copy value"
-                          icon={<Copy size={14} />}
-                          onClick={() => void handleCopy(item.value, item.key)}
-                        />
-                      </>
-                    )}
-                    <IconButton
-                      size="sm"
-                      label="Edit variable"
-                      icon={<Pencil size={14} />}
-                      onClick={() => startEdit(item)}
-                    />
-                    <IconButton
-                      size="sm"
-                      tone="danger"
-                      label="Delete variable"
-                      icon={<Trash2 size={14} />}
-                      onClick={() => void handleDelete(item)}
-                    />
-                  </div>
-                </div>
-              );
-            })
-          )}
-        </div>
-      </Panel>
+              })
+            )}
+          </div>
+        </Panel>
+      </div>
     </div>
   );
 }

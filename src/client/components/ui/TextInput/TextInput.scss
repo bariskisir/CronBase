@@ -4,10 +4,10 @@
   @include transition(border-color, box-shadow, background-color);
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: $space-2;
   width: 100%;
   min-width: 0;
-  padding: 0 10px;
+  padding: 0 $space-2-5;
   border: 1px solid var(--border-strong);
   border-radius: $radius-sm;
   background: var(--bg-inset);
@@ -25,22 +25,22 @@
   &--sm {
     height: $control-sm;
     font-size: $text-sm;
-    padding: 0 8px;
+    padding: 0 $space-2;
   }
 
   &--md {
     height: $control-md;
-    font-size: $text-md;
+    font-size: $text-sm;
   }
 
   &--lg {
     height: $control-lg;
-    font-size: $text-lg;
-    padding: 0 12px;
+    font-size: $text-md;
+    padding: 0 $space-3;
   }
 
   &--mono &__control {
-    @include mono;
+    @include mono($text-sm);
   }
 
   &--invalid {
@@ -91,7 +91,8 @@
   &__trailing {
     display: inline-flex;
     align-items: center;
-    margin-right: -6px;
+    gap: 2px;
+    margin-right: -$space-1-5;
     flex-shrink: 0;
   }
 }

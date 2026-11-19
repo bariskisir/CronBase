@@ -61,10 +61,14 @@ export function CreateProjectModal({ open, onClose, onCreated }: CreateProjectMo
       }
     >
       <form id="create-project-form" className="create-project-form" onSubmit={(event) => void handleSubmit(event)}>
-        <Field label="Project name" htmlFor="new-project-name">
+        <Field
+          label="Project name"
+          htmlFor="new-project-name"
+          hint="Starts with a runnable main.ts template and its own isolated SQLite database."
+        >
           <TextInput
             id="new-project-name"
-            placeholder="Project name"
+            placeholder="e.g. api-health-check"
             value={name}
             onChange={(event) => setName(event.target.value)}
             maxLength={80}

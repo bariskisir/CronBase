@@ -13,6 +13,8 @@ export interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
   trailingIcon?: ReactNode;
   loading?: boolean;
   block?: boolean;
+  /** Draws an accent outline on a secondary button to flag pending work (e.g. unsaved changes). */
+  highlighted?: boolean;
 }
 
 export function Button({
@@ -22,6 +24,7 @@ export function Button({
   trailingIcon,
   loading = false,
   block = false,
+  highlighted = false,
   className,
   children,
   disabled,
@@ -31,7 +34,14 @@ export function Button({
   return (
     <button
       type={type}
-      className={cx("btn", `btn--${variant}`, `btn--${size}`, block && "btn--block", className)}
+      className={cx(
+        "btn",
+        `btn--${variant}`,
+        `btn--${size}`,
+        block && "btn--block",
+        highlighted && "btn--highlighted",
+        className,
+      )}
       disabled={disabled || loading}
       aria-busy={loading || undefined}
       {...rest}

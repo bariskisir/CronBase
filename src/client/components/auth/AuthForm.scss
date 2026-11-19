@@ -3,13 +3,13 @@
 .auth-form {
   display: flex;
   flex-direction: column;
-  gap: $space-3;
+  gap: $space-4;
 
   &__error {
     display: flex;
     align-items: center;
-    gap: 6px;
-    font-size: $text-sm;
+    gap: $space-1-5;
+    font-size: $text-xs;
     color: var(--danger);
   }
 }

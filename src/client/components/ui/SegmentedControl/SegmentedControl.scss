@@ -8,6 +8,13 @@
   border: 1px solid var(--border);
   border-radius: $radius-md;
   background: var(--bg-inset);
+  max-width: 100%;
+  overflow-x: auto;
+  scrollbar-width: none;
+
+  &::-webkit-scrollbar {
+    display: none;
+  }
 
   &--full {
     display: flex;
@@ -24,11 +31,12 @@
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    gap: 6px;
+    gap: $space-1-5;
     border-radius: $radius-sm;
     color: var(--text-muted);
     font-weight: 500;
     white-space: nowrap;
+    @include tabular-nums;
 
     &:not(:disabled):hover {
       color: var(--text-strong);
@@ -50,13 +58,13 @@
 
   &--sm &__item {
     height: 22px;
-    padding: 0 8px;
+    padding: 0 $space-2;
     font-size: $text-xs;
   }
 
   &--md &__item {
     height: 26px;
-    padding: 0 10px;
+    padding: 0 $space-2-5;
     font-size: $text-sm;
   }
 }

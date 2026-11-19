@@ -1,0 +1,73 @@
+@use "../../../styles/mixins" as *;
+
+.split-pane {
+  display: grid;
+  grid-template-columns: var(--split-side-width, 280px) minmax(0, 1fr);
+  flex: 1;
+  min-height: 0;
+  min-width: 0;
+
+  @include below-md {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: var(--split-side-stacked-height, 220px) minmax(0, 1fr);
+  }
+
+  &__side {
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+    border-right: 1px solid var(--border);
+    background: var(--bg-shell);
+
+    @include below-md {
+      border-right: none;
+      border-bottom: 1px solid var(--border);
+    }
+  }
+
+  &__side-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: $space-2;
+    height: $toolbar-height;
+    padding: 0 $space-2 0 $space-4;
+    border-bottom: 1px solid var(--border);
+    flex-shrink: 0;
+  }
+
+  &__side-title {
+    @include pane-title;
+
+    // Count next to the title.
+    span {
+      font-weight: 500;
+      color: var(--text-faint);
+      @include tabular-nums;
+    }
+  }
+
+  &__side-actions {
+    display: flex;
+    align-items: center;
+    gap: 2px;
+  }
+
+  &__list {
+    flex: 1;
+    min-height: 0;
+    overflow-y: auto;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    padding: $space-1-5;
+  }
+
+  &__main {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    min-height: 0;
+    background: var(--bg-canvas);
+  }
+}

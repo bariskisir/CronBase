@@ -1,72 +1,91 @@
 @use "../../styles/mixins" as *;
 
-.schedule-bar {
-  display: flex;
+// Compact schedule trigger embedded on the right side of the tab bar.
+.schedule-pill {
+  @include reset-button;
+  @include transition(background-color, border-color, color);
+  display: inline-flex;
   align-items: center;
-  height: $toolbar-height;
-  padding: 0 $space-3;
-  border-bottom: 1px solid var(--border);
-  background: var(--bg-surface);
-  flex-shrink: 0;
+  gap: $space-2;
+  height: $control-sm;
+  max-width: 100%;
+  padding: 0 $space-2-5;
+  border: 1px solid var(--border);
+  border-radius: $radius-sm;
+  background: var(--bg-inset);
+  text-align: left;
 
-  &__trigger {
-    @include reset-button;
-    @include transition(background-color, border-color);
-    display: flex;
-    align-items: center;
-    gap: 10px;
+  @include below-md {
     width: 100%;
-    height: 30px;
-    padding: 0 12px;
-    border: 1px solid var(--border);
-    border-radius: $radius-md;
-    background: var(--bg-inset);
-    min-width: 0;
-    text-align: left;
+  }
 
-    &:hover {
-      border-color: var(--accent-solid);
-      background: var(--bg-surface-2);
-    }
+  &:hover {
+    border-color: var(--accent-solid);
+    background: var(--bg-surface-2);
 
-    &--manual {
-      border-style: dashed;
+    .schedule-pill__chevron {
+      color: var(--text-strong);
     }
+  }
+
+  &--manual {
+    border-style: dashed;
   }
 
   &__desc {
     @include truncate;
-    font-size: $text-sm;
+    font-size: $text-xs;
     font-weight: 500;
     color: var(--text-strong);
   }
 
-  &__trigger--manual &__desc {
+  &--manual &__desc {
     color: var(--text-muted);
   }
 
   &__expr {
-    @include mono($text-xs);
-    padding: 1px 6px;
+    @include mono($text-2xs);
+    padding: 1px $space-1-5;
     border-radius: $radius-xs;
     background: var(--bg-surface);
     border: 1px solid var(--border);
     color: var(--text-muted);
     flex-shrink: 0;
 
-    @include mobile {
+    @media (max-width: 1180px) {
       display: none;
     }
   }
 
   &__countdown {
-    margin-left: auto;
+    display: inline-flex;
+    align-items: center;
+    gap: $space-1-5;
     @include mono($text-xs);
-    font-variant-numeric: tabular-nums;
+    @include tabular-nums;
     color: var(--accent);
     font-weight: 600;
     white-space: nowrap;
     flex-shrink: 0;
+
+    @include below-md {
+      margin-left: auto;
+    }
+  }
+
+  &__sep {
+    color: var(--text-faint);
+    font-weight: 400;
+
+    @include below-md {
+      display: none;
+    }
+  }
+
+  &__chevron {
+    flex-shrink: 0;
+    color: var(--text-faint);
+    @include transition(color);
   }
 }
 
@@ -78,7 +97,7 @@
 
 .schedule-modes {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: $space-2;
 
   @include mobile {
@@ -90,9 +109,9 @@
   @include reset-button;
   @include transition(border-color, background-color, box-shadow);
   display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: 10px 12px;
+  flex-direction: column;
+  gap: $space-1;
+  padding: $space-2-5 $space-3;
   border: 1px solid var(--border-strong);
   border-radius: $radius-md;
   background: var(--bg-inset);
@@ -108,6 +127,12 @@
     box-shadow: 0 0 0 1px var(--accent-solid);
   }
 
+  &__head {
+    display: flex;
+    align-items: center;
+    gap: $space-1-5;
+  }
+
   &__icon {
     color: var(--text-muted);
     flex-shrink: 0;
@@ -118,9 +143,15 @@
   }
 
   &__title {
-    font-size: $text-md;
+    font-size: $text-sm;
     font-weight: 600;
     color: var(--text-strong);
+  }
+
+  &__subtitle {
+    font-size: $text-2xs;
+    line-height: 1.35;
+    color: var(--text-muted);
   }
 }
 
@@ -155,13 +186,13 @@
 .schedule-cron {
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: $space-1-5;
 
   &__legend {
     display: grid;
     grid-template-columns: repeat(5, 1fr);
-    gap: 4px;
-    padding: 0 4px;
+    gap: $space-1;
+    padding: 0 $space-1;
     @include mono($text-2xs);
     color: var(--text-faint);
     text-align: center;
@@ -171,16 +202,16 @@
 .schedule-presets {
   display: flex;
   flex-wrap: wrap;
-  gap: 6px;
+  gap: $space-1-5;
 }
 
 .preset-chip {
   @include reset-button;
   @include transition(border-color, background-color, color);
-  height: 24px;
-  padding: 0 9px;
+  height: $control-xs;
+  padding: 0 $space-2;
   border: 1px solid var(--border);
-  border-radius: $radius-full;
+  border-radius: $radius-sm;
   background: var(--bg-surface-2);
   font-size: $text-xs;
   font-weight: 500;
@@ -201,8 +232,8 @@
 .schedule-preview {
   display: flex;
   flex-direction: column;
-  gap: 4px;
-  padding: 10px 12px;
+  gap: $space-1;
+  padding: $space-2-5 $space-3;
   border-radius: $radius-md;
   border: 1px solid var(--border);
   font-size: $text-sm;
@@ -227,13 +258,13 @@
   &__row {
     display: flex;
     align-items: center;
-    gap: 7px;
+    gap: $space-2;
   }
 
   &__meta {
-    padding-left: 21px;
+    padding-left: 22px;
     font-size: $text-xs;
-    font-variant-numeric: tabular-nums;
+    @include tabular-nums;
     color: var(--text-muted);
   }
 }

@@ -1,0 +1,27 @@
+@use "../../../styles/mixins" as *;
+
+.skeleton {
+  display: block;
+  border-radius: $radius-xs;
+  background: var(--bg-active);
+  animation: cb-shimmer 1.4s ease-in-out infinite;
+}
+
+.skeleton-list {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+
+  &__row {
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    gap: $space-1-5;
+    height: 34px;
+    padding: 0 $space-2-5;
+
+    &--two {
+      height: 46px;
+    }
+  }
+}

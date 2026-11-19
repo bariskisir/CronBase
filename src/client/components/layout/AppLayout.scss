@@ -30,4 +30,21 @@
     flex: 1;
     color: var(--text-muted);
   }
+
+  &__mobile-bar {
+    display: flex;
+    align-items: center;
+    gap: $space-2;
+    height: $header-height;
+    padding: 0 $space-2;
+    border-bottom: 1px solid var(--border);
+    background: var(--bg-surface);
+    flex-shrink: 0;
+  }
+
+  &__mobile-title {
+    font-size: $text-md;
+    font-weight: 600;
+    color: var(--text-strong);
+  }
 }

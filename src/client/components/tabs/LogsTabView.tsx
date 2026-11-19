@@ -1,20 +1,23 @@
 import { useCallback, useEffect, useState } from "react";
-import { ChevronLeft, ChevronRight, Clock, Play, RefreshCw, ScrollText, Trash2 } from "lucide-react";
+import { AlertCircle, Clock, Copy, Play, RefreshCw, ScrollText, Trash2, WrapText } from "lucide-react";
 import { LOG_LEVELS, type LogLevel, type RunLogsPage, type RunSummary } from "../../../shared/types/api";
 import { api, errorMessage } from "../../api/client";
 import { useConfirm } from "../../context/ConfirmContext";
 import { useToast } from "../../context/ToastContext";
 import { cx } from "../../utils/cx";
 import { formatDateTime, formatDuration, formatRelativeTime } from "../../utils/format";
+import { useCopyToClipboard } from "../../utils/useCopyToClipboard";
 import {
   Badge,
-  Button,
   EmptyState,
   IconButton,
   LogConsole,
+  PaginationBar,
   SegmentedControl,
-  Spinner,
+  SkeletonList,
+  SplitPane,
   StatusPill,
+  formatLogEntries,
   type SegmentedOption,
 } from "../ui";
 import "./LogsTabView.scss";
@@ -32,6 +35,7 @@ const LOGS_PAGE_SIZE = 100;
 export function LogsTabView({ projectId, activeRunId }: LogsTabViewProps) {
   const toast = useToast();
   const confirm = useConfirm();
+  const copy = useCopyToClipboard();
 
   const [runs, setRuns] = useState<RunSummary[]>([]);
   const [runsTotal, setRunsTotal] = useState(0);
@@ -43,6 +47,7 @@ export function LogsTabView({ projectId, activeRunId }: LogsTabViewProps) {
   const [logsPage, setLogsPage] = useState<RunLogsPage | null>(null);
   const [logsOffset, setLogsOffset] = useState(0);
   const [levelFilter, setLevelFilter] = useState<FilterLevel>("all");
+  const [wrapLines, setWrapLines] = useState(true);
 
   useEffect(() => {
     setRunsOffset(0);
@@ -109,7 +114,8 @@ export function LogsTabView({ projectId, activeRunId }: LogsTabViewProps) {
   }, [fetchRunAndLogs]);
 
   useEffect(() => {
-    const isSelectedRunning = selectedRun?.status === "running" || (activeRunId !== null && activeRunId === selectedRunId);
+    const isSelectedRunning =
+      selectedRun?.status === "running" || (activeRunId !== null && activeRunId === selectedRunId);
     const interval = window.setInterval(() => {
       void loadRuns();
       if (isSelectedRunning) {
@@ -164,113 +170,101 @@ export function LogsTabView({ projectId, activeRunId }: LogsTabViewProps) {
   const totalLogs = logsPage?.total ?? 0;
 
   return (
-    <div className="logs-tab">
-      <aside className="logs-tab__sidebar">
-        <header className="logs-tab__sidebar-head">
-          <span className="logs-tab__sidebar-title">
-            Executions <span>{runsTotal}</span>
-          </span>
-          <div className="logs-tab__sidebar-actions">
-            <IconButton
-              size="xs"
-              label="Refresh runs"
-              icon={<RefreshCw size={13} />}
-              onClick={() => {
-                void loadRuns();
-                void fetchRunAndLogs();
-              }}
-            />
-            <IconButton
-              size="xs"
-              tone="danger"
-              label="Clear history"
-              icon={<Trash2 size={13} />}
-              disabled={runsTotal === 0}
-              onClick={() => void handleClearLogs()}
-            />
-          </div>
-        </header>
-
-        <div className="logs-tab__run-list">
-          {loadingRuns ? (
-            <div className="logs-tab__center">
-              <Spinner />
-            </div>
-          ) : runs.length === 0 ? (
-            <EmptyState compact description="No executions yet" />
-          ) : (
-            runs.map((run) => {
-              const selected = run.id === selectedRunId;
-              return (
-                <button
-                  key={run.id}
-                  type="button"
-                  className={cx("run-item", selected && "run-item--active")}
-                  onClick={() => handleSelectRun(run)}
-                >
-                  <div className="run-item__top">
-                    <StatusPill status={run.status} />
-                    <span className="run-item__trigger">
-                      {run.trigger === "manual" ? <Play size={10} /> : <Clock size={10} />}
-                      {run.trigger}
-                    </span>
-                    <Badge mono tone="neutral">
-                      v{run.version}
-                    </Badge>
-                    <span className="run-item__duration">{formatDuration(run.durationMs)}</span>
-                  </div>
-                  <div className="run-item__bottom">
-                    <span>{formatDateTime(run.startedAt)}</span>
-                    <span>{run.logCount} lines</span>
-                  </div>
-                </button>
-              );
-            })
-          )}
-        </div>
-
-        {runsTotal > RUNS_PAGE_SIZE && (
-          <footer className="logs-tab__pager-footer">
-            <span className="logs-tab__pager-range">
-              {runs.length === 0 ? 0 : runsOffset + 1}–{runsOffset + runs.length} of {runsTotal}
-            </span>
-            <div className="logs-tab__pager-controls">
-              <Button
-                variant="secondary"
-                size="xs"
-                icon={<ChevronLeft size={13} />}
-                disabled={runsOffset === 0}
-                onClick={() => setRunsOffset(Math.max(0, runsOffset - RUNS_PAGE_SIZE))}
+    <SplitPane
+      className="logs-tab"
+      mainClassName="logs-tab__detail"
+      sideWidth={300}
+      stackedSideHeight={220}
+      sideLabel="Executions"
+      sideTitle={
+        <>
+          Executions <span>{runsTotal}</span>
+        </>
+      }
+      sideActions={
+        <>
+          <IconButton
+            size="xs"
+            label="Refresh runs"
+            icon={<RefreshCw size={13} />}
+            onClick={() => {
+              void loadRuns();
+              void fetchRunAndLogs();
+            }}
+          />
+          <IconButton
+            size="xs"
+            tone="danger"
+            label="Clear history"
+            icon={<Trash2 size={13} />}
+            disabled={runsTotal === 0}
+            onClick={() => void handleClearLogs()}
+          />
+        </>
+      }
+      side={
+        loadingRuns ? (
+          <SkeletonList rows={6} twoLine />
+        ) : runs.length === 0 ? (
+          <EmptyState compact description="No executions yet" />
+        ) : (
+          runs.map((run) => {
+            const selected = run.id === selectedRunId;
+            return (
+              <button
+                key={run.id}
+                type="button"
+                className={cx("run-item", selected && "run-item--active")}
+                onClick={() => handleSelectRun(run)}
+                aria-current={selected ? "true" : undefined}
               >
-                Prev
-              </Button>
-              <Button
-                variant="secondary"
-                size="xs"
-                trailingIcon={<ChevronRight size={13} />}
-                disabled={runsOffset + RUNS_PAGE_SIZE >= runsTotal}
-                onClick={() => setRunsOffset(runsOffset + RUNS_PAGE_SIZE)}
-              >
-                Next
-              </Button>
+                <div className="run-item__top">
+                  <StatusPill status={run.status} />
+                  <span className="run-item__trigger">
+                    {run.trigger === "manual" ? <Play size={10} /> : <Clock size={10} />}
+                    {run.trigger}
+                  </span>
+                  <Badge mono tone="neutral">
+                    v{run.version}
+                  </Badge>
+                  <span className="run-item__duration">{formatDuration(run.durationMs)}</span>
+                </div>
+                <div className="run-item__bottom">
+                  <span>{formatDateTime(run.startedAt)}</span>
+                  <span>
+                    {run.logCount} {run.logCount === 1 ? "line" : "lines"}
+                  </span>
+                </div>
+              </button>
+            );
+          })
+        )
+      }
+      sideFooter={
+        runsTotal > RUNS_PAGE_SIZE ? (
+          <PaginationBar
+            offset={runsOffset}
+            count={runs.length}
+            total={runsTotal}
+            pageSize={RUNS_PAGE_SIZE}
+            onOffsetChange={setRunsOffset}
+          />
+        ) : undefined
+      }
+    >
+      {selectedRun ? (
+        <>
+          <header className="logs-tab__toolbar">
+            <div className="logs-tab__run-summary">
+              <StatusPill status={selectedRun.status} />
+              <code className="logs-tab__run-id">{selectedRun.id.slice(0, 8)}</code>
+              <span className="logs-tab__run-meta">
+                v{selectedRun.version} · {selectedRun.trigger} · {formatRelativeTime(selectedRun.startedAt)} ·{" "}
+                {formatDuration(selectedRun.durationMs)}
+              </span>
             </div>
-          </footer>
-        )}
-      </aside>
 
-      <section className="logs-tab__detail">
-        {selectedRun ? (
-          <>
-            <header className="logs-tab__toolbar">
-              <div className="logs-tab__run-summary">
-                <StatusPill status={selectedRun.status} />
-                <code className="logs-tab__run-id">{selectedRun.id.slice(0, 8)}</code>
-                <span className="logs-tab__run-meta">
-                  v{selectedRun.version} · {selectedRun.trigger} · {formatRelativeTime(selectedRun.startedAt)} ·{" "}
-                  {formatDuration(selectedRun.durationMs)}
-                </span>
-              </div>
-
+            <div className="logs-tab__toolbar-controls">
               <SegmentedControl
                 size="sm"
                 value={levelFilter}
@@ -278,49 +272,69 @@ export function LogsTabView({ projectId, activeRunId }: LogsTabViewProps) {
                 onChange={handleLevelChange}
                 ariaLabel="Filter log level"
               />
-            </header>
+              <IconButton
+                size="sm"
+                label={wrapLines ? "Disable line wrapping" : "Enable line wrapping"}
+                icon={<WrapText size={14} />}
+                active={wrapLines}
+                onClick={() => setWrapLines((current) => !current)}
+              />
+              <IconButton
+                size="sm"
+                label="Copy visible logs"
+                icon={<Copy size={14} />}
+                disabled={entries.length === 0}
+                onClick={() =>
+                  void copy(
+                    formatLogEntries(entries),
+                    `Copied ${entries.length} log line${entries.length === 1 ? "" : "s"}`,
+                  )
+                }
+              />
+            </div>
+          </header>
 
-            <LogConsole
-              entries={entries}
-              emptyText={
-                selectedRun.status === "running"
-                  ? "Waiting for console output…"
-                  : "No log entries match the selected filter"
-              }
+          {selectedRun.errorMessage && (
+            <div className="logs-tab__error-banner" role="alert">
+              <AlertCircle size={14} />
+              <span>{selectedRun.errorMessage}</span>
+            </div>
+          )}
+
+          <LogConsole
+            entries={entries}
+            wrapLines={wrapLines}
+            emptyText={
+              selectedRun.status === "running"
+                ? "Waiting for console output…"
+                : levelFilter === "all"
+                  ? "This execution produced no console output."
+                  : `No ${levelFilter.toUpperCase()} log entries in this run.`
+            }
+          />
+
+          {totalLogs > LOGS_PAGE_SIZE && (
+            <PaginationBar
+              offset={logsOffset}
+              count={entries.length}
+              total={totalLogs}
+              pageSize={LOGS_PAGE_SIZE}
+              unit="lines"
+              onOffsetChange={setLogsOffset}
             />
-
-            {totalLogs > LOGS_PAGE_SIZE && (
-              <footer className="logs-tab__pager-footer">
-                <span className="logs-tab__pager-range">
-                  {entries.length === 0 ? 0 : logsOffset + 1}–{logsOffset + entries.length} of {totalLogs} lines
-                </span>
-                <div className="logs-tab__pager-controls">
-                  <Button
-                    variant="secondary"
-                    size="xs"
-                    icon={<ChevronLeft size={13} />}
-                    disabled={logsOffset === 0}
-                    onClick={() => setLogsOffset(Math.max(0, logsOffset - LOGS_PAGE_SIZE))}
-                  >
-                    Prev
-                  </Button>
-                  <Button
-                    variant="secondary"
-                    size="xs"
-                    trailingIcon={<ChevronRight size={13} />}
-                    disabled={logsOffset + LOGS_PAGE_SIZE >= totalLogs}
-                    onClick={() => setLogsOffset(logsOffset + LOGS_PAGE_SIZE)}
-                  >
-                    Next
-                  </Button>
-                </div>
-              </footer>
-            )}
-          </>
-        ) : (
-          <EmptyState icon={<ScrollText size={18} />} title="No run selected" />
-        )}
-      </section>
-    </div>
+          )}
+        </>
+      ) : (
+        <EmptyState
+          icon={<ScrollText size={18} />}
+          title="No run selected"
+          description={
+            runsTotal === 0
+              ? "Press Run in the header to execute main.ts and record its logs here."
+              : "Choose an execution from the list to inspect its console output."
+          }
+        />
+      )}
+    </SplitPane>
   );
 }

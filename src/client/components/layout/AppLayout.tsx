@@ -1,9 +1,11 @@
 import { useCallback, useEffect, useState } from "react";
-import { FolderPlus } from "lucide-react";
+import { FolderPlus, PanelLeft } from "lucide-react";
 import type { ProjectDetail, RunDetail } from "../../../shared/types/api";
 import { api, errorMessage } from "../../api/client";
 import { useProjects } from "../../context/ProjectsContext";
 import { useToast } from "../../context/ToastContext";
+import { DRAWER_MEDIA_QUERY, useMediaQuery } from "../../utils/useMediaQuery";
+import { ScheduleBar } from "../editor/ScheduleBar";
 import { VersionHistoryModal } from "../editor/VersionHistoryModal";
 import { CreateProjectModal } from "../modals/CreateProjectModal";
 import { AppSettingsModal } from "../settings/AppSettingsModal";
@@ -12,9 +14,9 @@ import { EnvVarsTabView } from "../tabs/EnvVarsTabView";
 import { LogsTabView } from "../tabs/LogsTabView";
 import { ProjectSettingsTabView } from "../tabs/ProjectSettingsTabView";
 import { SqliteTabView } from "../tabs/SqliteTabView";
-import { BrandMark, Button, EmptyState, Spinner } from "../ui";
+import { BrandMark, Button, EmptyState, IconButton, Spinner } from "../ui";
 import { ProjectHeader } from "./ProjectHeader";
-import { ProjectTabs, type WorkspaceTab } from "./ProjectTabs";
+import { ProjectTabs, WORKSPACE_PANEL_ID, workspaceTabId, type WorkspaceTab } from "./ProjectTabs";
 import { Sidebar } from "./Sidebar";
 import "./AppLayout.scss";
 
@@ -31,6 +33,7 @@ function readSidebarCollapsed(): boolean {
 export function AppLayout() {
   const { projects, loading: loadingList, refresh: refreshProjects, addProject } = useProjects();
   const toast = useToast();
+  const drawerMode = useMediaQuery(DRAWER_MEDIA_QUERY);
 
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [project, setProject] = useState<ProjectDetail | null>(null);
@@ -44,6 +47,7 @@ export function AppLayout() {
   const [drawerOpen, setDrawerOpen] = useState(false);
 
   const [sidebarCollapsed, setSidebarCollapsed] = useState(readSidebarCollapsed);
+  const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false);
   const [createModalOpen, setCreateModalOpen] = useState(false);
   const [settingsModalOpen, setSettingsModalOpen] = useState(false);
   const [historyModalOpen, setHistoryModalOpen] = useState(false);
@@ -55,6 +59,10 @@ export function AppLayout() {
       return;
     }
   }, [sidebarCollapsed]);
+
+  useEffect(() => {
+    if (!drawerMode) setMobileSidebarOpen(false);
+  }, [drawerMode]);
 
   useEffect(() => {
     if (projects.length === 0) return;
@@ -206,18 +214,28 @@ export function AppLayout() {
             onRun={() => void handleRun()}
             onOpenHistory={() => setHistoryModalOpen(true)}
             onProjectUpdated={handleProjectUpdated}
+            showSidebarToggle={drawerMode}
+            onOpenSidebar={() => setMobileSidebarOpen(true)}
           />
-          <ProjectTabs activeTab={activeTab} onSelectTab={setActiveTab} hasUnsavedCode={hasUnsavedCode} />
+          <ProjectTabs
+            activeTab={activeTab}
+            onSelectTab={setActiveTab}
+            hasUnsavedCode={hasUnsavedCode}
+            rightSlot={<ScheduleBar project={project} onUpdated={handleProjectUpdated} />}
+          />
 
-          <div className="workspace__body">
+          <div
+            id={WORKSPACE_PANEL_ID}
+            role="tabpanel"
+            aria-labelledby={workspaceTabId(activeTab)}
+            className="workspace__body"
+          >
             {activeTab === "code" && (
               <CodeTabView
-                project={project}
                 draftCode={draftCode}
                 onDraftChange={setDraftCode}
                 onSave={() => void handleSaveCode()}
                 onRun={() => void handleRun()}
-                onProjectUpdated={handleProjectUpdated}
                 drawerOpen={drawerOpen}
                 onToggleDrawer={() => setDrawerOpen((open) => !open)}
                 latestRun={latestRun}
@@ -252,17 +270,31 @@ export function AppLayout() {
     }
 
     return (
-      <div className="workspace__center">
-        <EmptyState
-          icon={<BrandMark size={24} />}
-          title="No projects"
-          action={
-            <Button variant="primary" icon={<FolderPlus size={15} />} onClick={() => setCreateModalOpen(true)}>
-              New project
-            </Button>
-          }
-        />
-      </div>
+      <>
+        {drawerMode && (
+          <header className="workspace__mobile-bar">
+            <IconButton
+              size="sm"
+              label="Open projects"
+              icon={<PanelLeft size={16} />}
+              onClick={() => setMobileSidebarOpen(true)}
+            />
+            <span className="workspace__mobile-title">CronBase</span>
+          </header>
+        )}
+        <div className="workspace__center">
+          <EmptyState
+            icon={<BrandMark size={24} />}
+            title="Create your first project"
+            description="Write a TypeScript script with its own SQLite database, environment variables, and cron schedule."
+            action={
+              <Button variant="primary" icon={<FolderPlus size={15} />} onClick={() => setCreateModalOpen(true)}>
+                New project
+              </Button>
+            }
+          />
+        </div>
+      </>
     );
   };
 
@@ -270,17 +302,28 @@ export function AppLayout() {
     <div className="app-shell">
       <Sidebar
         projects={projects}
+        loading={loadingList}
         selectedProjectId={selectedId}
         onSelectProject={(id) => {
           if (id !== selectedId) {
             setActiveRunId(null);
           }
           setSelectedId(id);
+          if (drawerMode) setMobileSidebarOpen(false);
         }}
-        onOpenCreate={() => setCreateModalOpen(true)}
-        onOpenSettings={() => setSettingsModalOpen(true)}
+        onOpenCreate={() => {
+          if (drawerMode) setMobileSidebarOpen(false);
+          setCreateModalOpen(true);
+        }}
+        onOpenSettings={() => {
+          if (drawerMode) setMobileSidebarOpen(false);
+          setSettingsModalOpen(true);
+        }}
         collapsed={sidebarCollapsed}
         onToggleCollapse={() => setSidebarCollapsed((collapsed) => !collapsed)}
+        drawerMode={drawerMode}
+        mobileOpen={mobileSidebarOpen}
+        onCloseMobile={() => setMobileSidebarOpen(false)}
       />
 
       <main className="workspace">{renderWorkspace()}</main>

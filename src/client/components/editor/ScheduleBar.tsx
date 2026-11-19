@@ -1,5 +1,5 @@
 import { useEffect, useState, type FormEvent } from "react";
-import { AlertCircle, CalendarClock, Check, Clock, PauseCircle, Repeat, Terminal } from "lucide-react";
+import { AlertCircle, CalendarClock, Check, ChevronDown, Clock, PauseCircle, Repeat, Terminal } from "lucide-react";
 import {
   INTERVAL_UNITS,
   type IntervalUnit,
@@ -12,7 +12,8 @@ import { api, errorMessage } from "../../api/client";
 import { useToast } from "../../context/ToastContext";
 import { cx } from "../../utils/cx";
 import { computeClientNextRunMs, formatCountdown, formatDateTime } from "../../utils/format";
-import { Badge, Button, Modal, Select, StatusDot, TextInput, type SelectOption } from "../ui";
+import { handleRovingKeyDown } from "../../utils/roving";
+import { Button, Modal, Select, StatusDot, TextInput, type SelectOption } from "../ui";
 import "./ScheduleBar.scss";
 
 interface ScheduleBarProps {
@@ -42,6 +43,19 @@ const INTERVAL_PRESETS: readonly { label: string; value: number; unit: IntervalU
   { label: "1d", value: 1, unit: "days" },
   { label: "1w", value: 1, unit: "weeks" },
 ];
+
+const MODE_OPTIONS: readonly {
+  id: ScheduleType;
+  title: string;
+  subtitle: string;
+  icon: typeof PauseCircle;
+}[] = [
+  { id: "none", title: "No Schedule", subtitle: "Manual runs only", icon: PauseCircle },
+  { id: "interval", title: "Every X", subtitle: "Fixed repeating interval", icon: Repeat },
+  { id: "cron", title: "Cron", subtitle: "5-field cron expression", icon: Terminal },
+];
+
+const MODE_IDS = MODE_OPTIONS.map((item) => item.id);
 
 const UNIT_OPTIONS: readonly SelectOption<IntervalUnit>[] = INTERVAL_UNITS.map((unit) => ({
   value: unit,
@@ -128,34 +142,37 @@ export function ScheduleBar({ project, onUpdated }: ScheduleBarProps) {
   };
 
   const isScheduled = currentSchedule.type !== "none";
-  const badgeLabel =
-    currentSchedule.type === "cron" ? "Cron" : currentSchedule.type === "interval" ? "Every X" : "No Schedule";
-
   const liveNextRunMs = computeClientNextRunMs(currentSchedule, project.schedule.nextRunAt, nowMs);
   const previewNextRunMs = preview?.valid ? computeClientNextRunMs(buildCandidate(), preview.nextRunAt, nowMs) : null;
 
   return (
     <>
-      <div className="schedule-bar">
-        <button
-          type="button"
-          className={cx("schedule-bar__trigger", !isScheduled && "schedule-bar__trigger--manual")}
-          onClick={() => setModalOpen(true)}
-        >
-          <StatusDot status={isScheduled ? "success" : "paused"} />
-          <Badge tone={isScheduled ? "accent" : "neutral"}>{badgeLabel}</Badge>
-          <span className="schedule-bar__desc">{project.schedule.description}</span>
-          {currentSchedule.type === "cron" && <code className="schedule-bar__expr">{currentSchedule.cron}</code>}
-          {liveNextRunMs !== null && (
-            <span className="schedule-bar__countdown">Next {formatCountdown(liveNextRunMs, nowMs)}</span>
-          )}
-        </button>
-      </div>
+      <button
+        type="button"
+        className={cx("schedule-pill", !isScheduled && "schedule-pill--manual")}
+        onClick={() => setModalOpen(true)}
+        title={isScheduled ? `Edit schedule (${project.schedule.description})` : "Configure schedule"}
+        aria-label={`Schedule: ${project.schedule.description}. Click to edit.`}
+      >
+        <StatusDot status={isScheduled ? "success" : "paused"} />
+        <span className="schedule-pill__desc">{project.schedule.description}</span>
+        {currentSchedule.type === "cron" && <code className="schedule-pill__expr">{currentSchedule.cron}</code>}
+        {liveNextRunMs !== null && (
+          <span className="schedule-pill__countdown">
+            <span className="schedule-pill__sep" aria-hidden="true">
+              ·
+            </span>
+            Next {formatCountdown(liveNextRunMs, nowMs)}
+          </span>
+        )}
+        <ChevronDown size={13} className="schedule-pill__chevron" aria-hidden="true" />
+      </button>
 
       <Modal
         open={modalOpen}
         onClose={() => setModalOpen(false)}
         title="Schedule"
+        description="Choose when CronBase automatically executes main.ts."
         icon={<CalendarClock size={15} />}
         footer={
           <>
@@ -175,39 +192,34 @@ export function ScheduleBar({ project, onUpdated }: ScheduleBarProps) {
         }
       >
         <form id="schedule-form" className="schedule-modal" onSubmit={(event) => void handleSave(event)}>
-          <div className="schedule-modes" role="radiogroup" aria-label="Schedule mode">
-            <button
-              type="button"
-              role="radio"
-              aria-checked={mode === "none"}
-              className={cx("schedule-mode", mode === "none" && "schedule-mode--active")}
-              onClick={() => setMode("none")}
-            >
-              <PauseCircle size={16} className="schedule-mode__icon" />
-              <span className="schedule-mode__title">No Schedule</span>
-            </button>
-
-            <button
-              type="button"
-              role="radio"
-              aria-checked={mode === "interval"}
-              className={cx("schedule-mode", mode === "interval" && "schedule-mode--active")}
-              onClick={() => setMode("interval")}
-            >
-              <Repeat size={16} className="schedule-mode__icon" />
-              <span className="schedule-mode__title">Every X</span>
-            </button>
-
-            <button
-              type="button"
-              role="radio"
-              aria-checked={mode === "cron"}
-              className={cx("schedule-mode", mode === "cron" && "schedule-mode--active")}
-              onClick={() => setMode("cron")}
-            >
-              <Terminal size={16} className="schedule-mode__icon" />
-              <span className="schedule-mode__title">Cron</span>
-            </button>
+          <div
+            className="schedule-modes"
+            role="radiogroup"
+            aria-label="Schedule mode"
+            onKeyDown={(event) => handleRovingKeyDown(event, MODE_IDS, mode, setMode)}
+          >
+            {MODE_OPTIONS.map((item) => {
+              const Icon = item.icon;
+              const active = mode === item.id;
+              return (
+                <button
+                  key={item.id}
+                  type="button"
+                  role="radio"
+                  aria-checked={active}
+                  tabIndex={active ? 0 : -1}
+                  data-roving-item
+                  className={cx("schedule-mode", active && "schedule-mode--active")}
+                  onClick={() => setMode(item.id)}
+                >
+                  <div className="schedule-mode__head">
+                    <Icon size={15} className="schedule-mode__icon" aria-hidden="true" />
+                    <span className="schedule-mode__title">{item.title}</span>
+                  </div>
+                  <span className="schedule-mode__subtitle">{item.subtitle}</span>
+                </button>
+              );
+            })}
           </div>
 
           {mode === "interval" && (
@@ -269,9 +281,9 @@ export function ScheduleBar({ project, onUpdated }: ScheduleBarProps) {
                 <div className="schedule-cron__legend" aria-hidden="true">
                   <span>minute</span>
                   <span>hour</span>
-                  <span>day (month)</span>
+                  <span>day (mo)</span>
                   <span>month</span>
-                  <span>day (week)</span>
+                  <span>day (wk)</span>
                 </div>
               </div>
 
@@ -300,6 +312,7 @@ export function ScheduleBar({ project, onUpdated }: ScheduleBarProps) {
                     ? "schedule-preview--neutral"
                     : "schedule-preview--valid",
               )}
+              role={!preview.valid ? "alert" : "status"}
             >
               {preview.valid ? (
                 <>

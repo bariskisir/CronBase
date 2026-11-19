@@ -3,12 +3,18 @@
 .field {
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: $space-1-5;
   min-width: 0;
 
   &__label {
     font-size: $text-sm;
     font-weight: 500;
     color: var(--text-strong);
+  }
+
+  &__hint {
+    font-size: $text-xs;
+    line-height: 1.5;
+    color: var(--text-muted);
   }
 }

@@ -2,18 +2,23 @@
 
 .btn {
   @include reset-button;
-  @include transition(background-color, border-color, color, box-shadow, opacity);
+  @include transition(background-color, border-color, color, box-shadow, opacity, transform);
   position: relative;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 6px;
+  gap: $space-1-5;
   flex-shrink: 0;
   border: 1px solid transparent;
   border-radius: $radius-sm;
   font-weight: 500;
+  line-height: 1;
   white-space: nowrap;
   user-select: none;
+
+  &:not(:disabled):active {
+    transform: translateY(0.5px);
+  }
 
   &:disabled {
     opacity: 0.5;
@@ -26,27 +31,27 @@
 
   &--xs {
     height: $control-xs;
-    padding: 0 8px;
+    padding: 0 $space-2;
     font-size: $text-xs;
-    gap: 4px;
+    gap: $space-1;
   }
 
   &--sm {
     height: $control-sm;
-    padding: 0 10px;
+    padding: 0 $space-2-5;
     font-size: $text-sm;
   }
 
   &--md {
     height: $control-md;
-    padding: 0 12px;
-    font-size: $text-md;
+    padding: 0 $space-3;
+    font-size: $text-sm;
   }
 
   &--lg {
     height: $control-lg;
-    padding: 0 16px;
-    font-size: $text-lg;
+    padding: 0 $space-4;
+    font-size: $text-md;
   }
 
   &--block {
@@ -57,9 +62,7 @@
   &--primary {
     background: var(--accent-solid);
     color: var(--on-accent);
-    box-shadow:
-      var(--shadow-sm),
-      inset 0 1px 0 rgba(255, 255, 255, 0.12);
+    box-shadow: var(--shadow-sm), var(--highlight);
 
     &:not(:disabled):hover {
       background: var(--accent-solid-hover);
@@ -89,13 +92,20 @@
 
   &--danger {
     background: var(--danger-solid);
-    color: #fff;
-    box-shadow:
-      var(--shadow-sm),
-      inset 0 1px 0 rgba(255, 255, 255, 0.12);
+    color: var(--on-accent);
+    box-shadow: var(--shadow-sm), var(--highlight);
 
     &:not(:disabled):hover {
       background: var(--danger-solid-hover);
+    }
+  }
+
+  &--highlighted {
+    border-color: var(--accent-solid);
+    color: var(--accent);
+
+    &:not(:disabled):hover {
+      border-color: var(--accent);
     }
   }
 }

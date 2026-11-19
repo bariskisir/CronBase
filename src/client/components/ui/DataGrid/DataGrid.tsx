@@ -1,5 +1,6 @@
 import type { SqlValue } from "../../../../shared/types/api";
 import { cx } from "../../../utils/cx";
+import { useCopyToClipboard } from "../../../utils/useCopyToClipboard";
 import "./DataGrid.scss";
 
 interface DataGridProps {
@@ -15,14 +16,20 @@ function renderCell(value: SqlValue | undefined): string {
 }
 
 export function DataGrid({ columns, rows, emptyText, rowOffset = 0 }: DataGridProps) {
+  const copy = useCopyToClipboard();
+
   return (
     <div className="data-grid">
       <table className="data-grid__table">
         <thead>
           <tr>
-            <th className="data-grid__index">#</th>
+            <th className="data-grid__index" scope="col">
+              #
+            </th>
             {columns.map((column) => (
-              <th key={column}>{column}</th>
+              <th key={column} scope="col">
+                {column}
+              </th>
             ))}
           </tr>
         </thead>
@@ -44,7 +51,8 @@ export function DataGrid({ columns, rows, emptyText, rowOffset = 0 }: DataGridPr
                     <td
                       key={column}
                       className={cx(isNull && "data-grid__null", typeof value === "number" && "data-grid__num")}
-                      title={isNull ? undefined : String(value)}
+                      title={isNull ? undefined : `${String(value)}\n\nDouble-click to copy`}
+                      onDoubleClick={isNull ? undefined : () => void copy(String(value), `Copied ${column} value`)}
                     >
                       {renderCell(value)}
                     </td>

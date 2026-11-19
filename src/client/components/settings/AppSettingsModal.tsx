@@ -1,7 +1,5 @@
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import {
-  ChevronLeft,
-  ChevronRight,
   Copy,
   ExternalLink,
   Eye,
@@ -21,6 +19,7 @@ import { api, errorMessage } from "../../api/client";
 import { useTheme } from "../../context/ThemeContext";
 import { useToast } from "../../context/ToastContext";
 import { cx } from "../../utils/cx";
+import { useCopyToClipboard } from "../../utils/useCopyToClipboard";
 import {
   Badge,
   BrandMark,
@@ -28,6 +27,7 @@ import {
   Field,
   IconButton,
   Modal,
+  PaginationBar,
   SegmentedControl,
   Select,
   Switch,
@@ -65,6 +65,7 @@ const SYSTEM_LOGS_PAGE_SIZE = 100;
 export function AppSettingsModal({ open, onClose }: AppSettingsModalProps) {
   const { theme, setTheme, maskCredentials, setMaskCredentials } = useTheme();
   const toast = useToast();
+  const copy = useCopyToClipboard();
 
   const [activeTab, setActiveTab] = useState<SettingsTab>("preferences");
   const [logLevel, setLogLevel] = useState<LogLevel>("info");
@@ -206,15 +207,6 @@ export function AppSettingsModal({ open, onClose }: AppSettingsModalProps) {
     }
   };
 
-  const handleCopySecretKey = async () => {
-    try {
-      await navigator.clipboard.writeText(secretKey);
-      toast.info("Secret key copied");
-    } catch {
-      toast.error("Failed to copy");
-    }
-  };
-
   const refreshLogContent = async () => {
     if (!selectedDate) return;
     await fetchAppLog(selectedDate);
@@ -234,8 +226,9 @@ export function AppSettingsModal({ open, onClose }: AppSettingsModalProps) {
             type="button"
             className={cx("app-settings__nav-btn", activeTab === "preferences" && "app-settings__nav-btn--active")}
             onClick={() => setActiveTab("preferences")}
+            aria-current={activeTab === "preferences" ? "page" : undefined}
           >
-            <Sliders size={14} />
+            <Sliders size={14} aria-hidden="true" />
             <span>Preferences</span>
           </button>
 
@@ -243,8 +236,9 @@ export function AppSettingsModal({ open, onClose }: AppSettingsModalProps) {
             type="button"
             className={cx("app-settings__nav-btn", activeTab === "security" && "app-settings__nav-btn--active")}
             onClick={() => setActiveTab("security")}
+            aria-current={activeTab === "security" ? "page" : undefined}
           >
-            <Shield size={14} />
+            <Shield size={14} aria-hidden="true" />
             <span>Security</span>
           </button>
 
@@ -252,8 +246,9 @@ export function AppSettingsModal({ open, onClose }: AppSettingsModalProps) {
             type="button"
             className={cx("app-settings__nav-btn", activeTab === "logs" && "app-settings__nav-btn--active")}
             onClick={() => setActiveTab("logs")}
+            aria-current={activeTab === "logs" ? "page" : undefined}
           >
-            <FileText size={14} />
+            <FileText size={14} aria-hidden="true" />
             <span>System Logs</span>
           </button>
 
@@ -261,22 +256,29 @@ export function AppSettingsModal({ open, onClose }: AppSettingsModalProps) {
             type="button"
             className={cx("app-settings__nav-btn", activeTab === "about" && "app-settings__nav-btn--active")}
             onClick={() => setActiveTab("about")}
+            aria-current={activeTab === "about" ? "page" : undefined}
           >
-            <Info size={14} />
+            <Info size={14} aria-hidden="true" />
             <span>About</span>
           </button>
         </nav>
 
-        <div className="app-settings__content">
+        <div className={cx("app-settings__content", activeTab === "logs" && "app-settings__content--flush-footer")}>
           {activeTab === "preferences" && (
             <div className="settings-list">
               <div className="settings-row">
-                <span className="settings-row__label">Theme</span>
+                <div className="settings-row__info">
+                  <span className="settings-row__label">Theme</span>
+                  <span className="settings-row__hint">Appearance used across the editor and console.</span>
+                </div>
                 <SegmentedControl value={theme} options={THEME_OPTIONS} onChange={setTheme} ariaLabel="Theme" />
               </div>
 
               <div className="settings-row">
-                <span className="settings-row__label">System Log Level</span>
+                <div className="settings-row__info">
+                  <span className="settings-row__label">System Log Level</span>
+                  <span className="settings-row__hint">Minimum severity written to CronBase server log files.</span>
+                </div>
                 <SegmentedControl
                   value={logLevel}
                   options={LOG_LEVEL_OPTIONS}
@@ -287,7 +289,12 @@ export function AppSettingsModal({ open, onClose }: AppSettingsModalProps) {
               </div>
 
               <div className="settings-row">
-                <span className="settings-row__label">Mask Credentials</span>
+                <div className="settings-row__info">
+                  <span className="settings-row__label">Mask Credentials</span>
+                  <span className="settings-row__hint">
+                    Hide environment variable values and secret key by default.
+                  </span>
+                </div>
                 <Switch
                   checked={maskCredentials}
                   onChange={setMaskCredentials}
@@ -301,9 +308,17 @@ export function AppSettingsModal({ open, onClose }: AppSettingsModalProps) {
           {activeTab === "security" && (
             <div className="security-pane">
               <form className="security-pane__section" onSubmit={(event) => void handleSaveSecretKey(event)}>
-                <Field label="Secret Key">
+                <div className="security-pane__heading">
+                  <h3 className="security-pane__title">Signing Secret Key</h3>
+                  <p className="security-pane__hint">
+                    Used to sign session tokens. Rotating invalidates existing sessions on other browsers.
+                  </p>
+                </div>
+
+                <Field label="Secret Key" htmlFor="sec-secret-key">
                   <div className="security-pane__key-row">
                     <TextInput
+                      id="sec-secret-key"
                       mono
                       type={secretKeyVisible ? "text" : "password"}
                       value={secretKey}
@@ -327,7 +342,7 @@ export function AppSettingsModal({ open, onClose }: AppSettingsModalProps) {
                       variant="secondary"
                       size="md"
                       icon={<Copy size={13} />}
-                      onClick={() => void handleCopySecretKey()}
+                      onClick={() => void copy(secretKey, "Secret key copied")}
                     >
                       Copy
                     </Button>
@@ -356,6 +371,11 @@ export function AppSettingsModal({ open, onClose }: AppSettingsModalProps) {
               <div className="security-pane__divider" />
 
               <form className="security-pane__section" onSubmit={(event) => void handlePasswordSubmit(event)}>
+                <div className="security-pane__heading">
+                  <h3 className="security-pane__title">Change Password</h3>
+                  <p className="security-pane__hint">Minimum 8 characters.</p>
+                </div>
+
                 <Field label="Current Password" htmlFor="sec-current-password">
                   <TextInput
                     id="sec-current-password"
@@ -416,47 +436,43 @@ export function AppSettingsModal({ open, onClose }: AppSettingsModalProps) {
                   className="system-logs__select"
                   ariaLabel="Log file"
                 />
-                {logTotal > 0 && (
-                  <span className="system-logs__hint">
-                    {logOffset + 1}–{logOffset + logLines.length} of {logTotal} lines
-                  </span>
-                )}
-                <Button
-                  variant="secondary"
-                  size="sm"
-                  icon={<RefreshCw size={13} />}
-                  onClick={() => void refreshLogContent()}
-                  disabled={loadingLogs || !selectedDate}
-                >
-                  Refresh
-                </Button>
+                <div className="system-logs__actions">
+                  <IconButton
+                    size="sm"
+                    label="Copy visible lines"
+                    icon={<Copy size={14} />}
+                    disabled={logLines.length === 0}
+                    onClick={() => void copy(logLines.join("\n"), `Copied ${logLines.length} lines`)}
+                  />
+                  <Button
+                    variant="secondary"
+                    size="sm"
+                    icon={<RefreshCw size={13} />}
+                    onClick={() => void refreshLogContent()}
+                    disabled={loadingLogs || !selectedDate}
+                  >
+                    Refresh
+                  </Button>
+                </div>
               </div>
 
               <pre className="system-logs__viewer">
                 {loadingLogs ? "Loading…" : logLines.length > 0 ? logLines.join("\n") : "No entries"}
               </pre>
 
-              {logTotal > SYSTEM_LOGS_PAGE_SIZE && (
-                <div className="system-logs__pager">
-                  <Button
-                    variant="secondary"
-                    size="xs"
-                    icon={<ChevronLeft size={13} />}
-                    disabled={loadingLogs || logOffset === 0}
-                    onClick={() => void fetchAppLog(selectedDate, Math.max(0, logOffset - SYSTEM_LOGS_PAGE_SIZE))}
-                  >
-                    Older
-                  </Button>
-                  <Button
-                    variant="secondary"
-                    size="xs"
-                    trailingIcon={<ChevronRight size={13} />}
-                    disabled={loadingLogs || logOffset + SYSTEM_LOGS_PAGE_SIZE >= logTotal}
-                    onClick={() => void fetchAppLog(selectedDate, logOffset + SYSTEM_LOGS_PAGE_SIZE)}
-                  >
-                    Newer
-                  </Button>
-                </div>
+              {logTotal > 0 && (
+                <PaginationBar
+                  className="system-logs__pager"
+                  offset={logOffset}
+                  count={logLines.length}
+                  total={logTotal}
+                  pageSize={SYSTEM_LOGS_PAGE_SIZE}
+                  unit="lines"
+                  prevLabel="Older"
+                  nextLabel="Newer"
+                  disabled={loadingLogs}
+                  onOffsetChange={(nextOffset) => void fetchAppLog(selectedDate, nextOffset)}
+                />
               )}
             </div>
           )}
@@ -464,7 +480,7 @@ export function AppSettingsModal({ open, onClose }: AppSettingsModalProps) {
           {activeTab === "about" && (
             <div className="about-pane">
               <div className="about-pane__hero">
-                <BrandMark size={64} />
+                <BrandMark size={56} />
                 <h3 className="about-pane__title">{APP_NAME}</h3>
                 <p className="about-pane__description">{APP_DESCRIPTION}</p>
                 <Badge mono className="about-pane__version">
@@ -472,40 +488,34 @@ export function AppSettingsModal({ open, onClose }: AppSettingsModalProps) {
                 </Badge>
               </div>
 
-              <section className="about-pane__group" aria-label="Application information">
-                <div className="about-pane__row">
+              <section className="about-pane__group" aria-label="Application links">
+                <a
+                  href={APP_AUTHOR_URL}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="about-pane__row"
+                  title={APP_AUTHOR_URL}
+                >
                   <div className="about-pane__label">
                     <strong>Author</strong>
                     <span>{APP_AUTHOR}</span>
                   </div>
-                  <a
-                    href={APP_AUTHOR_URL}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="about-pane__link"
-                    aria-label={`Open author website (${APP_AUTHOR})`}
-                    title={APP_AUTHOR_URL}
-                  >
-                    <ExternalLink size={14} />
-                  </a>
-                </div>
+                  <ExternalLink size={14} className="about-pane__link-icon" aria-hidden="true" />
+                </a>
 
-                <div className="about-pane__row">
+                <a
+                  href={APP_REPO_URL}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="about-pane__row"
+                  title={APP_REPO_URL}
+                >
                   <div className="about-pane__label">
                     <strong>GitHub</strong>
                     <span>{APP_REPO}</span>
                   </div>
-                  <a
-                    href={APP_REPO_URL}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="about-pane__link"
-                    aria-label={`Open GitHub repository (${APP_REPO})`}
-                    title={APP_REPO_URL}
-                  >
-                    <ExternalLink size={14} />
-                  </a>
-                </div>
+                  <ExternalLink size={14} className="about-pane__link-icon" aria-hidden="true" />
+                </a>
               </section>
             </div>
           )}

@@ -6,11 +6,56 @@
   flex-shrink: 0;
 
   &__panel {
+    position: relative;
     display: flex;
     flex-direction: column;
-    height: 220px;
     border-top: 1px solid var(--border);
     background: var(--bg-inset);
+
+    &--resizing {
+      user-select: none;
+    }
+  }
+
+  &__resizer {
+    position: absolute;
+    top: -4px;
+    left: 0;
+    right: 0;
+    height: 8px;
+    cursor: row-resize;
+    z-index: 2;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    touch-action: none;
+
+    &::after {
+      content: "";
+      width: 36px;
+      height: 3px;
+      border-radius: $radius-full;
+      background: transparent;
+      transition:
+        background-color $duration-fast ease,
+        width $duration-fast ease;
+    }
+
+    &:hover::after,
+    &:focus-visible::after {
+      background: var(--accent);
+      width: 48px;
+    }
+
+    &:focus-visible {
+      outline: none;
+      box-shadow: none;
+    }
+  }
+
+  &__panel--resizing &__resizer::after {
+    background: var(--accent);
+    width: 64px;
   }
 
   &__header {
@@ -18,8 +63,8 @@
     align-items: center;
     justify-content: space-between;
     gap: $space-3;
-    height: 34px;
-    padding: 0 8px 0 $space-4;
+    height: 36px;
+    padding: 0 $space-2 0 $space-4;
     border-bottom: 1px solid var(--border);
     background: var(--bg-surface);
     flex-shrink: 0;
@@ -28,25 +73,25 @@
   &__meta {
     display: flex;
     align-items: center;
-    gap: 8px;
+    gap: $space-2;
     min-width: 0;
   }
 
   &__title {
-    @include overline;
-    color: var(--text-strong);
+    @include pane-title;
   }
 
   &__details {
     @include truncate;
     @include mono($text-xs);
+    @include tabular-nums;
     color: var(--text-muted);
   }
 
   &__actions {
     display: flex;
     align-items: center;
-    gap: 4px;
+    gap: $space-1;
     flex-shrink: 0;
   }
 }
@@ -69,10 +114,10 @@
     @include transition(background-color, color);
     display: inline-flex;
     align-items: center;
-    gap: 6px;
+    gap: $space-1-5;
     height: 22px;
-    padding: 0 8px;
-    margin-left: -4px;
+    padding: 0 $space-2;
+    margin-left: -$space-1;
     border-radius: $radius-xs;
     font-weight: 500;
     color: var(--text);
@@ -86,7 +131,7 @@
   &__right {
     display: flex;
     align-items: center;
-    gap: 14px;
+    gap: $space-3;
   }
 
   &__shortcut {

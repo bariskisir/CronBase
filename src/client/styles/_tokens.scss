@@ -1,33 +1,39 @@
+// Typography -----------------------------------------------------------------
+// System stacks only: nothing here depends on a font that is not shipped.
 $font-sans:
-  "Inter",
-  "Inter Variable",
   ui-sans-serif,
   system-ui,
   -apple-system,
+  BlinkMacSystemFont,
   "Segoe UI",
   Roboto,
   "Helvetica Neue",
   Arial,
   sans-serif;
-$font-mono:
-  "JetBrains Mono", "IBM Plex Mono", ui-monospace, SFMono-Regular, "Cascadia Code", Menlo, Consolas, monospace;
+$font-mono: ui-monospace, "Cascadia Code", "SFMono-Regular", Menlo, Monaco, Consolas, "Liberation Mono", monospace;
 
-$text-2xs: 10.5px;
-$text-xs: 11.5px;
-$text-sm: 12.5px;
-$text-md: 13px;
-$text-lg: 14px;
-$text-xl: 16px;
-$text-2xl: 20px;
+// Whole-pixel scale. $text-sm is the default body / control size.
+$text-2xs: 11px;
+$text-xs: 12px;
+$text-sm: 13px;
+$text-md: 14px;
+$text-lg: 15px;
+$text-xl: 18px;
+$text-2xl: 22px;
 
+// Spacing --------------------------------------------------------------------
 $space-1: 4px;
+$space-1-5: 6px;
 $space-2: 8px;
+$space-2-5: 10px;
 $space-3: 12px;
 $space-4: 16px;
 $space-5: 20px;
 $space-6: 24px;
 $space-8: 32px;
+$space-10: 40px;
 
+// Shape ----------------------------------------------------------------------
 $radius-xs: 4px;
 $radius-sm: 6px;
 $radius-md: 8px;
@@ -35,25 +41,38 @@ $radius-lg: 10px;
 $radius-xl: 14px;
 $radius-full: 999px;
 
+// Controls -------------------------------------------------------------------
 $control-xs: 24px;
 $control-sm: 28px;
 $control-md: 32px;
 $control-lg: 38px;
 
+// Shell geometry -------------------------------------------------------------
 $sidebar-width: 248px;
-$sidebar-collapsed-width: 60px;
-$header-height: 52px;
+$sidebar-collapsed-width: 56px;
+$header-height: 48px;
 $tabs-height: 40px;
-$toolbar-height: 44px;
+$toolbar-height: 40px;
 $statusbar-height: 28px;
+$footer-height: 36px;
 
+$content-measure: 760px;
+$content-measure-wide: 960px;
+
+// Breakpoints ----------------------------------------------------------------
 $bp-sm: 640px;
+$bp-drawer: 768px;
 $bp-md: 900px;
 
-$z-dropdown: 50;
+// Layers ---------------------------------------------------------------------
+$z-drawer: 40;
+$z-dropdown: 60;
 $z-modal: 100;
+$z-popover: 150;
 $z-toast: 200;
 
+// Motion ---------------------------------------------------------------------
 $ease-out: cubic-bezier(0.16, 1, 0.3, 1);
 $duration-fast: 120ms;
 $duration-base: 180ms;
+$duration-slow: 240ms;

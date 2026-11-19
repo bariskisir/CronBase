@@ -1,0 +1,27 @@
+@use "../../../styles/mixins" as *;
+
+.pagination-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: $space-2;
+  height: $footer-height;
+  padding: 0 $space-3;
+  border-top: 1px solid var(--border);
+  background: var(--bg-surface);
+  font-size: $text-xs;
+  color: var(--text-muted);
+  flex-shrink: 0;
+
+  &__range {
+    @include truncate;
+    @include tabular-nums;
+  }
+
+  &__controls {
+    display: flex;
+    align-items: center;
+    gap: $space-1-5;
+    flex-shrink: 0;
+  }
+}

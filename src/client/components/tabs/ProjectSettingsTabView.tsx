@@ -90,7 +90,7 @@ export function ProjectSettingsTabView({ project, onUpdated, onDeleted }: Projec
   return (
     <div className="project-settings-tab">
       <div className="project-settings-tab__stack">
-        <Panel title="Project Name">
+        <Panel title="Project Name" description="Display name shown in the sidebar and execution records.">
           <form className="project-settings-tab__rename" onSubmit={(event) => void handleRename(event)}>
             <TextInput
               value={name}
@@ -113,6 +113,7 @@ export function ProjectSettingsTabView({ project, onUpdated, onDeleted }: Projec
 
         <Panel
           title="Log Level"
+          description="Minimum severity stored for console output emitted by this script."
           actions={
             <SegmentedControl
               value={project.logLevel}
@@ -127,6 +128,7 @@ export function ProjectSettingsTabView({ project, onUpdated, onDeleted }: Projec
         <Panel
           tone="danger"
           title="Delete Project"
+          description="Permanently removes this script, its version snapshots, execution logs, and SQLite database."
           actions={
             <Button variant="danger" icon={<Trash2 size={14} />} loading={deleting} onClick={() => void handleDelete()}>
               {deleting ? "Deleting…" : "Delete project"}

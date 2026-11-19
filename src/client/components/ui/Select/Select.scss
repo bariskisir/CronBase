@@ -10,9 +10,9 @@
     display: flex;
     align-items: center;
     justify-content: space-between;
-    gap: 8px;
+    gap: $space-2;
     width: 100%;
-    padding: 0 10px;
+    padding: 0 $space-2-5;
     border: 1px solid var(--border-strong);
     border-radius: $radius-sm;
     background: var(--bg-inset);
@@ -37,12 +37,11 @@
 
   &--md &__trigger {
     height: $control-md;
-    font-size: $text-md;
+    font-size: $text-sm;
   }
 
-  &--mono &__value,
-  &--mono &__option-label {
-    @include mono;
+  &--mono &__value {
+    @include mono($text-sm);
   }
 
   &--open &__trigger {
@@ -68,40 +67,40 @@
     transform: rotate(180deg);
   }
 
+  // Rendered in a portal so it is never clipped by a scrolling ancestor.
   &__menu {
-    position: absolute;
-    top: calc(100% + 4px);
-    left: 0;
-    min-width: 100%;
-    max-height: 260px;
+    position: fixed;
+    z-index: $z-popover;
     overflow-y: auto;
-    z-index: $z-dropdown;
     margin: 0;
-    padding: 4px;
+    padding: $space-1;
     list-style: none;
     border: 1px solid var(--border-strong);
     border-radius: $radius-md;
     background: var(--bg-surface);
     box-shadow: var(--shadow-lg);
-    animation: cb-pop-in $duration-base $ease-out;
+    font-family: $font-sans;
+    animation: cb-fade-in $duration-fast ease;
+  }
+
+  &__menu--mono &__option-label {
+    @include mono($text-sm);
   }
 
   &__option {
-    @include reset-button;
     display: flex;
     align-items: center;
     justify-content: space-between;
-    gap: 12px;
-    width: 100%;
+    gap: $space-3;
     height: 30px;
-    padding: 0 8px;
+    padding: 0 $space-2;
     border-radius: $radius-xs;
-    font-size: $text-md;
+    font-size: $text-sm;
     color: var(--text);
-    text-align: left;
     white-space: nowrap;
+    cursor: pointer;
 
-    &:hover {
+    &--active {
       background: var(--bg-hover);
       color: var(--text-strong);
     }
@@ -113,7 +112,7 @@
   }
 
   &__empty {
-    padding: 8px;
+    padding: $space-2;
     font-size: $text-sm;
     color: var(--text-faint);
   }

@@ -1,25 +1,26 @@
 @use "../../../styles/mixins" as *;
 
 .log-console {
-  @include mono($text-sm);
+  @include mono($text-xs);
   flex: 1;
   min-height: 0;
   overflow: auto;
-  padding: 6px 0;
+  padding: $space-1-5 0;
   background: var(--bg-inset);
-  line-height: 1.6;
+  line-height: 20px;
 
   &--empty {
     display: flex;
   }
 
   &__line {
+    position: relative;
     display: grid;
-    grid-template-columns: auto 44px 1fr;
+    grid-template-columns: auto 44px minmax(0, 1fr) 24px;
     align-items: start;
-    gap: 12px;
-    padding: 1px $space-4;
-    border-left: 2px solid transparent;
+    gap: $space-3;
+    padding: 1px $space-2 1px $space-4;
+    box-shadow: inset 2px 0 0 transparent;
 
     &:hover {
       background: var(--bg-hover);
@@ -27,18 +28,25 @@
 
     &--warn {
       background: var(--warning-soft);
-      border-left-color: var(--warning);
+      box-shadow: inset 2px 0 0 var(--warning);
     }
 
     &--error {
       background: var(--danger-soft);
-      border-left-color: var(--danger);
+      box-shadow: inset 2px 0 0 var(--danger);
     }
+  }
+
+  &--nowrap &__line {
+    width: max-content;
+    min-width: 100%;
+    grid-template-columns: auto 44px auto 24px;
   }
 
   &__time {
     color: var(--text-faint);
     user-select: none;
+    @include tabular-nums;
   }
 
   &__level {
@@ -46,7 +54,6 @@
     font-weight: 600;
     text-transform: uppercase;
     letter-spacing: 0.04em;
-    line-height: 20px;
     user-select: none;
 
     &--debug {
@@ -73,5 +80,42 @@
     color: var(--text-strong);
     white-space: pre-wrap;
     word-break: break-word;
+  }
+
+  &--nowrap &__msg {
+    white-space: pre;
+    word-break: normal;
+  }
+
+  &__copy {
+    @include reset-button;
+    @include transition(opacity, background-color, color);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 22px;
+    height: 20px;
+    border-radius: $radius-xs;
+    color: var(--text-faint);
+    opacity: 0;
+
+    &:hover {
+      background: var(--bg-active);
+      color: var(--text-strong);
+    }
+
+    &:focus-visible {
+      opacity: 1;
+    }
+  }
+
+  &__line:hover &__copy {
+    opacity: 1;
+  }
+
+  @media (hover: none) {
+    &__copy {
+      opacity: 0.7;
+    }
   }
 }

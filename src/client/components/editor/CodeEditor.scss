@@ -10,14 +10,14 @@
   .cm-editor {
     height: 100%;
     font-family: $font-mono;
-    font-size: 13px;
+    font-size: $text-sm;
     background-color: var(--bg-canvas) !important;
   }
 
   .cm-scroller {
     font-family: $font-mono;
     line-height: 1.65;
-    padding: 10px 0;
+    padding: $space-2-5 0;
     background-color: var(--bg-canvas) !important;
     @include scrollbar;
   }
@@ -26,7 +26,7 @@
     background-color: var(--bg-canvas) !important;
     border-right: 1px solid var(--border-subtle) !important;
     color: var(--text-faint) !important;
-    padding: 0 6px 0 4px;
+    padding: 0 $space-1-5 0 $space-1;
     user-select: none;
   }
 
@@ -36,7 +36,70 @@
   }
 
   .cm-activeLine {
-    background-color: rgba(128, 128, 128, 0.06) !important;
+    background-color: color-mix(in srgb, var(--bg-hover) 55%, transparent) !important;
+  }
+
+  .cm-selectionBackground,
+  &.cm-focused .cm-selectionBackground,
+  .cm-editor.cm-focused .cm-selectionBackground {
+    background-color: var(--accent-soft) !important;
+  }
+
+  .cm-cursor {
+    border-left-color: var(--accent) !important;
+  }
+
+  .cm-panels {
+    background-color: var(--bg-surface) !important;
+    color: var(--text) !important;
+    border-color: var(--border) !important;
+  }
+
+  .cm-panels-bottom {
+    border-top: 1px solid var(--border) !important;
+  }
+
+  .cm-panels-top {
+    border-bottom: 1px solid var(--border) !important;
+  }
+
+  .cm-search {
+    font-family: $font-sans;
+    font-size: $text-xs;
+    padding: $space-2 $space-3;
+
+    input,
+    button {
+      font-family: $font-sans;
+      font-size: $text-xs;
+      border-radius: $radius-xs;
+      border: 1px solid var(--border-strong);
+      background: var(--bg-inset);
+      color: var(--text-strong);
+    }
+
+    button {
+      background: var(--bg-surface-2);
+      cursor: pointer;
+
+      &:hover {
+        background: var(--bg-hover);
+      }
+    }
+  }
+
+  .cm-tooltip {
+    border: 1px solid var(--border-strong) !important;
+    border-radius: $radius-md;
+    background-color: var(--bg-surface) !important;
+    color: var(--text-strong) !important;
+    box-shadow: var(--shadow-md);
+    overflow: hidden;
+  }
+
+  .cm-tooltip-autocomplete > ul > li[aria-selected] {
+    background-color: var(--accent-soft) !important;
+    color: var(--text-strong) !important;
   }
 
   .cm-focused {

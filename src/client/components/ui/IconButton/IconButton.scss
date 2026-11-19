@@ -11,8 +11,8 @@
   color: var(--text-muted);
 
   &--xs {
-    width: 22px;
-    height: 22px;
+    width: $control-xs;
+    height: $control-xs;
   }
 
   &--sm {

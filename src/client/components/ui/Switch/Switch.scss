@@ -4,7 +4,7 @@
   @include reset-button;
   display: inline-flex;
   align-items: center;
-  gap: 8px;
+  gap: $space-2;
   border-radius: $radius-full;
 
   &:disabled {
@@ -44,7 +44,7 @@
 
   &--on &__thumb {
     transform: translateX(14px);
-    background: #fff;
+    background: var(--on-accent);
   }
 
   &__label {

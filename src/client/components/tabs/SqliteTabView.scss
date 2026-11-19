@@ -1,83 +1,13 @@
 @use "../../styles/mixins" as *;
 
 .sqlite-tab {
-  display: grid;
-  grid-template-columns: 240px 1fr;
-  flex: 1;
-  min-height: 0;
-
-  @include below-md {
-    grid-template-columns: 1fr;
-    grid-template-rows: 180px 1fr;
-  }
-
-  &__sidebar {
-    display: flex;
-    flex-direction: column;
-    min-height: 0;
-    border-right: 1px solid var(--border);
-    background: var(--bg-shell);
-
-    @include below-md {
-      border-right: none;
-      border-bottom: 1px solid var(--border);
-    }
-  }
-
-  &__sidebar-head {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    height: $toolbar-height;
-    padding: 0 10px 0 14px;
-    border-bottom: 1px solid var(--border);
-    flex-shrink: 0;
-  }
-
-  &__sidebar-title {
-    @include overline;
-    display: inline-flex;
-    align-items: center;
-    gap: 6px;
-    color: var(--text-strong);
-
-    span {
-      color: var(--text-faint);
-      font-variant-numeric: tabular-nums;
-    }
-  }
-
-  &__table-list {
-    flex: 1;
-    min-height: 0;
-    overflow-y: auto;
-    display: flex;
-    flex-direction: column;
-    gap: 2px;
-    padding: 6px;
-  }
-
-  &__center {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    flex: 1;
-  }
-
-  &__main {
-    display: flex;
-    flex-direction: column;
-    min-width: 0;
-    min-height: 0;
-  }
-
   &__toolbar {
     display: flex;
     align-items: center;
     justify-content: space-between;
     gap: $space-3;
     min-height: $toolbar-height;
-    padding: 6px $space-4;
+    padding: $space-1-5 $space-4;
     border-bottom: 1px solid var(--border);
     background: var(--bg-surface);
     flex-wrap: wrap;
@@ -87,8 +17,14 @@
   &__columns {
     display: flex;
     align-items: center;
-    gap: 6px;
+    gap: $space-1-5;
     overflow-x: auto;
+    max-width: 100%;
+    scrollbar-width: none;
+
+    &::-webkit-scrollbar {
+      display: none;
+    }
   }
 
   &__browser {
@@ -96,27 +32,6 @@
     flex-direction: column;
     flex: 1;
     min-height: 0;
-  }
-
-  &__footer {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: $space-3;
-    height: 36px;
-    padding: 0 $space-4;
-    border-top: 1px solid var(--border);
-    background: var(--bg-surface);
-    font-size: $text-xs;
-    color: var(--text-muted);
-    font-variant-numeric: tabular-nums;
-    flex-shrink: 0;
-  }
-
-  &__pager {
-    display: flex;
-    align-items: center;
-    gap: 6px;
   }
 
   &__runner {
@@ -128,26 +43,16 @@
 }
 
 .table-row {
-  @include reset-button;
-  @include transition(background-color, color);
+  @include list-row;
   display: flex;
   align-items: center;
-  gap: 8px;
-  width: 100%;
-  height: 32px;
-  padding: 0 10px;
-  border-radius: $radius-sm;
-  color: var(--text);
-  text-align: left;
+  gap: $space-2;
+  height: $control-md;
+  padding: 0 $space-2-5;
 
-  &:hover {
-    background: var(--bg-hover);
-    color: var(--text-strong);
-  }
-
-  &--active {
-    background: var(--bg-active);
-    color: var(--text-strong);
+  &--active,
+  &--active:hover {
+    @include list-row-active;
 
     .table-row__icon {
       color: var(--accent);
@@ -161,14 +66,14 @@
 
   &__name {
     @include truncate;
-    @include mono($text-sm);
+    @include mono($text-xs);
     flex: 1;
   }
 
   &__count {
     @include mono($text-2xs);
+    @include tabular-nums;
     color: var(--text-faint);
-    font-variant-numeric: tabular-nums;
   }
 }
 
@@ -177,10 +82,11 @@
   align-items: center;
   gap: 5px;
   height: 22px;
-  padding: 0 8px;
+  padding: 0 $space-2;
   border: 1px solid var(--border);
   border-radius: $radius-sm;
   background: var(--bg-inset);
+  flex-shrink: 0;
   @include mono($text-xs);
 
   strong {
@@ -202,13 +108,13 @@
   flex-shrink: 0;
 
   &__textarea {
-    @include mono($text-md);
+    @include mono($text-sm);
     width: 100%;
-    padding: 12px $space-4;
+    padding: $space-3 $space-4;
     border: none;
     outline: none;
     resize: vertical;
-    min-height: 88px;
+    min-height: 92px;
     background: transparent;
     color: var(--text-strong);
     line-height: 1.55;
@@ -222,7 +128,7 @@
     display: flex;
     align-items: center;
     justify-content: space-between;
-    padding: 6px $space-4;
+    padding: $space-1-5 $space-4;
     border-top: 1px solid var(--border-subtle);
     background: var(--bg-surface);
   }
@@ -230,7 +136,7 @@
   &__hint {
     display: inline-flex;
     align-items: center;
-    gap: 6px;
+    gap: $space-1-5;
     font-size: $text-xs;
     color: var(--text-muted);
   }
@@ -251,16 +157,18 @@
     background: var(--bg-surface-2);
     font-size: $text-xs;
     color: var(--text-muted);
+    @include tabular-nums;
     flex-shrink: 0;
   }
 
   &__changes {
     margin: $space-4;
-    padding: 10px 14px;
+    padding: $space-2-5 $space-3;
     border: 1px solid color-mix(in srgb, var(--success) 35%, var(--border));
     border-radius: $radius-md;
     background: var(--success-soft);
     font-size: $text-sm;
     color: var(--text-strong);
+    @include tabular-nums;
   }
 }

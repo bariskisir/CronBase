@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import { cx } from "../../../utils/cx";
+import { handleRovingKeyDown } from "../../../utils/roving";
 import "./SegmentedControl.scss";
 
 export interface SegmentedOption<T extends string> {
@@ -29,11 +30,16 @@ export function SegmentedControl<T extends string>({
   ariaLabel,
   className,
 }: SegmentedControlProps<T>) {
+  const values = options.map((option) => option.value);
+
   return (
     <div
       className={cx("segmented", `segmented--${size}`, fullWidth && "segmented--full", className)}
       role="radiogroup"
       aria-label={ariaLabel}
+      onKeyDown={(event) => {
+        if (!disabled) handleRovingKeyDown(event, values, value, onChange);
+      }}
     >
       {options.map((option) => {
         const active = option.value === value;
@@ -43,7 +49,9 @@ export function SegmentedControl<T extends string>({
             type="button"
             role="radio"
             aria-checked={active}
+            tabIndex={active ? 0 : -1}
             disabled={disabled}
+            data-roving-item
             className={cx("segmented__item", active && "segmented__item--active")}
             onClick={() => onChange(option.value)}
           >

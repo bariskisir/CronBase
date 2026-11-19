@@ -1,9 +1,8 @@
 import { useEffect, useState, type FormEvent } from "react";
-import { Check, History, Pencil, Play, Save, X } from "lucide-react";
+import { Check, History, PanelLeft, Pencil, Play, Save, X } from "lucide-react";
 import type { ProjectDetail } from "../../../shared/types/api";
 import { api, errorMessage } from "../../api/client";
 import { useToast } from "../../context/ToastContext";
-import { cx } from "../../utils/cx";
 import { Badge, Button, IconButton, TextInput } from "../ui";
 import "./ProjectHeader.scss";
 
@@ -16,6 +15,8 @@ interface ProjectHeaderProps {
   onRun: () => void;
   onOpenHistory: () => void;
   onProjectUpdated: (updated: ProjectDetail) => void;
+  showSidebarToggle: boolean;
+  onOpenSidebar: () => void;
 }
 
 export function ProjectHeader({
@@ -27,6 +28,8 @@ export function ProjectHeader({
   onRun,
   onOpenHistory,
   onProjectUpdated,
+  showSidebarToggle,
+  onOpenSidebar,
 }: ProjectHeaderProps) {
   const toast = useToast();
   const [editingName, setEditingName] = useState(false);
@@ -60,26 +63,39 @@ export function ProjectHeader({
     }
   };
 
+  const saveLabel = savingCode ? "Saving…" : hasUnsavedCode ? "Save" : "Saved";
+
   return (
     <header className="project-header">
       <div className="project-header__identity">
+        {showSidebarToggle && (
+          <IconButton size="sm" label="Open projects" icon={<PanelLeft size={16} />} onClick={onOpenSidebar} />
+        )}
+
         {editingName ? (
           <form className="project-header__rename" onSubmit={(event) => void handleRenameSubmit(event)}>
             <TextInput
               inputSize="sm"
               value={nameInput}
               onChange={(event) => setNameInput(event.target.value)}
-              onKeyDown={(event) => event.key === "Escape" && cancelRename()}
+              onKeyDown={(event) => {
+                if (event.key === "Escape") {
+                  event.stopPropagation();
+                  cancelRename();
+                }
+              }}
               maxLength={80}
               aria-label="Project name"
               autoFocus
             />
             <IconButton type="submit" size="sm" label="Save name" icon={<Check size={15} />} />
-            <IconButton size="sm" label="Cancel" icon={<X size={15} />} onClick={cancelRename} />
+            <IconButton size="sm" label="Cancel rename" icon={<X size={15} />} onClick={cancelRename} />
           </form>
         ) : (
           <div className="project-header__title-group">
-            <h1 className="project-header__name">{project.name}</h1>
+            <h1 className="project-header__name" title={project.name}>
+              {project.name}
+            </h1>
             <span className="project-header__sep" aria-hidden="true">
               /
             </span>
@@ -102,6 +118,7 @@ export function ProjectHeader({
           icon={<History size={15} />}
           onClick={onOpenHistory}
           title="Version history"
+          aria-label={`Version history, current version ${project.currentVersion}`}
           trailingIcon={
             <Badge mono tone="neutral">
               v{project.currentVersion}
@@ -120,10 +137,11 @@ export function ProjectHeader({
           onClick={onSaveCode}
           loading={savingCode}
           disabled={!hasUnsavedCode}
+          highlighted={hasUnsavedCode}
           title="Save main.ts (Ctrl+S)"
-          className={cx(hasUnsavedCode && "project-header__save--dirty")}
+          aria-label={hasUnsavedCode ? "Save unsaved changes" : "All changes saved"}
         >
-          {savingCode ? "Saving…" : hasUnsavedCode ? "Save *" : "Saved"}
+          <span className="project-header__label">{saveLabel}</span>
         </Button>
 
         <Button

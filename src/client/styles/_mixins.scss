@@ -7,6 +7,12 @@
   }
 }
 
+@mixin drawer-mode {
+  @media (max-width: #{$bp-drawer - 1px}) {
+    @content;
+  }
+}
+
 @mixin below-md {
   @media (max-width: #{$bp-md - 1px}) {
     @content;
@@ -26,7 +32,11 @@
   white-space: nowrap;
 }
 
-@mixin mono($size: $text-sm) {
+@mixin tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+@mixin mono($size: $text-xs) {
   font-family: $font-mono;
   font-size: $size;
   font-feature-settings: "calt" 0;
@@ -71,10 +81,49 @@
   cursor: pointer;
 }
 
-@mixin overline {
-  font-size: $text-2xs;
+// Selectable rows in side lists (projects, runs, tables, versions).
+@mixin list-row {
+  @include reset-button;
+  @include transition(background-color, color, box-shadow);
+  position: relative;
+  width: 100%;
+  border-radius: $radius-sm;
+  text-align: left;
+  color: var(--text);
+
+  &:hover {
+    background: var(--bg-hover);
+    color: var(--text-strong);
+  }
+
+  &:focus-visible {
+    @include focus-ring;
+  }
+}
+
+@mixin list-row-active {
+  background: var(--bg-active);
+  color: var(--text-strong);
+}
+
+// Section heading inside side panes ("Executions 12", "Tables 3").
+@mixin pane-title {
+  display: inline-flex;
+  align-items: center;
+  gap: $space-1-5;
+  font-size: $text-xs;
   font-weight: 600;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-  color: var(--text-faint);
+  color: var(--text-strong);
+}
+
+@mixin visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
 }
