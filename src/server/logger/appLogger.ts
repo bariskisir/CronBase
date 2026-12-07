@@ -49,13 +49,10 @@ class AppLogger {
     const metaText = meta && Object.keys(meta).length > 0 ? ` ${format("%j", meta)}` : "";
     const line = `[${now.toISOString()}] [${level.toUpperCase()}] ${message}${metaText}`;
 
-    const consoleMethod = level === "error" ? console.error : level === "warn" ? console.warn : console.log;
-    consoleMethod(line);
-
     try {
       appendFileSync(this.filePathFor(now), `${line}\n`, "utf8");
-    } catch (error) {
-      console.error(`[logger] Failed to write log file: ${String(error)}`);
+    } catch {
+      // App logs stay out of Docker's console stream, including file-write failures.
     }
   }
 

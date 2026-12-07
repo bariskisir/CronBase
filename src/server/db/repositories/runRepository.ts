@@ -12,8 +12,6 @@ import { LOG_LEVELS } from "../../../shared/types/api.js";
 import { getAppDatabase } from "../appDatabase.js";
 import { asNullableNumber, asNullableString, asNumber, asString, type DbRow, nowIso } from "../rowMapping.js";
 
-const MAX_RUNS_PER_PROJECT = 100;
-
 const SUMMARY_SELECT = `
   SELECT r.*, (SELECT COUNT(*) FROM project_run_logs l WHERE l.run_id = r.id) AS log_count
   FROM project_runs r
@@ -58,30 +56,12 @@ export const runRepository = {
       .run(input.id, input.projectId, input.version, input.trigger, input.startedAt);
   },
 
-  finish(
-    id: string,
-    projectId: string,
-    status: Exclude<RunStatus, "running">,
-    durationMs: number,
-    errorMessage: string | null,
-  ): void {
+  finish(id: string, status: Exclude<RunStatus, "running">, durationMs: number, errorMessage: string | null): void {
     const db = getAppDatabase();
     db.prepare(
       `UPDATE project_runs SET status = ?, finished_at = ?, duration_ms = ?, error_message = ?
        WHERE id = ?`,
     ).run(status, nowIso(), durationMs, errorMessage, id);
-
-    db.prepare(
-      `DELETE FROM project_runs
-       WHERE project_id = ?
-         AND status <> 'running'
-         AND id NOT IN (
-           SELECT id FROM project_runs
-           WHERE project_id = ?
-           ORDER BY started_at DESC
-           LIMIT ?
-         )`,
-    ).run(projectId, projectId, MAX_RUNS_PER_PROJECT);
   },
 
   appendLog(runId: string, projectId: string, level: LogLevel, message: string, createdAt: string): void {
@@ -115,7 +95,9 @@ export const runRepository = {
     const logs =
       tailLimit > 0
         ? db
-            .prepare("SELECT id, level, message, created_at FROM project_run_logs WHERE run_id = ? ORDER BY id DESC LIMIT ?")
+            .prepare(
+              "SELECT id, level, message, created_at FROM project_run_logs WHERE run_id = ? ORDER BY id DESC LIMIT ?",
+            )
             .all(runId, tailLimit)
             .reverse()
             .map(toLogEntry)
@@ -146,7 +128,9 @@ export const runRepository = {
     }
 
     const items = db
-      .prepare("SELECT id, level, message, created_at FROM project_run_logs WHERE run_id = ? ORDER BY id ASC LIMIT ? OFFSET ?")
+      .prepare(
+        "SELECT id, level, message, created_at FROM project_run_logs WHERE run_id = ? ORDER BY id ASC LIMIT ? OFFSET ?",
+      )
       .all(runId, limit, offset)
       .map(toLogEntry);
     return { items, total: totalAll, totalAll, limit, offset };

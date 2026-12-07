@@ -16,8 +16,6 @@ import type { RunContext, WorkerInput, WorkerMessage } from "./workerProtocol.js
 
 const RUN_TIMEOUT_MS = Number(process.env.CRONBASE_RUN_TIMEOUT_SECONDS ?? 300) * 1000;
 const WORKER_MAX_OLD_GEN_MB = Number(process.env.CRONBASE_WORKER_MAX_MEMORY_MB ?? 64);
-const MAX_LOGS_PER_RUN = 1000;
-const MAX_LOG_MESSAGE_LENGTH = 16 * 1024;
 const MAX_COMPILE_CACHE_ENTRIES = 32;
 const ESBUILD_IDLE_STOP_MS = 5000;
 
@@ -162,20 +160,10 @@ class ProjectRunner {
   private async execute(context: RunContext, code: string, minLogLevel: LogLevel): Promise<void> {
     const startedMs = Date.now();
     const modulePath = path.join(runTempDir, `${context.runId}.mjs`);
-    let logCount = 0;
-
     const appendLog = (level: LogLevel, message: string, timestamp: string = nowIso()): void => {
       if (LOG_PRIORITY[level] < LOG_PRIORITY[minLogLevel]) return;
-      if (logCount >= MAX_LOGS_PER_RUN) return;
-      logCount += 1;
-      const text =
-        logCount === MAX_LOGS_PER_RUN
-          ? `Log limit of ${MAX_LOGS_PER_RUN} entries reached; further output is discarded.`
-          : message.length > MAX_LOG_MESSAGE_LENGTH
-            ? `${message.slice(0, MAX_LOG_MESSAGE_LENGTH)}… [truncated]`
-            : message;
       try {
-        runRepository.appendLog(context.runId, context.projectId, level, text, timestamp);
+        runRepository.appendLog(context.runId, context.projectId, level, message, timestamp);
       } catch (error) {
         logger.error("Failed to persist run log", { runId: context.runId, error: String(error) });
       }
@@ -205,7 +193,7 @@ class ProjectRunner {
     if (cancelled) return;
 
     try {
-      runRepository.finish(context.runId, context.projectId, status, durationMs, errorMessage);
+      runRepository.finish(context.runId, status, durationMs, errorMessage);
       projectRepository.recordRunResult(context.projectId, status);
     } catch (error) {
       logger.error("Failed to record run result", { runId: context.runId, error: String(error) });
