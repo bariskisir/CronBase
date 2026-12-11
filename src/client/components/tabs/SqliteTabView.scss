@@ -27,6 +27,10 @@
     }
   }
 
+  &__download {
+    margin-left: auto;
+  }
+
   &__browser {
     display: flex;
     flex-direction: column;
@@ -103,18 +107,21 @@
 .sql-box {
   display: flex;
   flex-direction: column;
-  border-bottom: 1px solid var(--border);
+  min-height: 0;
   background: var(--bg-inset);
   flex-shrink: 0;
+  overflow: hidden;
 
   &__textarea {
     @include mono($text-sm);
+    flex: 1;
     width: 100%;
+    min-height: 0;
     padding: $space-3 $space-4;
     border: none;
     outline: none;
-    resize: vertical;
-    min-height: 92px;
+    resize: none;
+    overflow-y: auto;
     background: transparent;
     color: var(--text-strong);
     line-height: 1.55;
@@ -131,6 +138,7 @@
     padding: $space-1-5 $space-4;
     border-top: 1px solid var(--border-subtle);
     background: var(--bg-surface);
+    flex-shrink: 0;
   }
 
   &__hint {
@@ -139,6 +147,41 @@
     gap: $space-1-5;
     font-size: $text-xs;
     color: var(--text-muted);
+  }
+}
+
+.sqlite-tab__editor-resizer {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 8px;
+  border-top: 1px solid var(--border);
+  background: var(--bg-surface);
+  cursor: row-resize;
+  touch-action: none;
+  flex-shrink: 0;
+
+  &::after {
+    content: "";
+    width: 40px;
+    height: 3px;
+    border-radius: $radius-full;
+    background: var(--border-strong);
+    transition:
+      background-color $duration-fast ease,
+      width $duration-fast ease;
+  }
+
+  &:hover::after,
+  &:focus-visible::after,
+  &--active::after {
+    width: 56px;
+    background: var(--accent);
+  }
+
+  &:focus-visible {
+    outline: none;
+    box-shadow: none;
   }
 }
 

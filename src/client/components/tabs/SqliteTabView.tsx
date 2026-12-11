@@ -1,7 +1,8 @@
-import { useCallback, useEffect, useState, type FormEvent, type KeyboardEvent } from "react";
-import { Database, Play, RefreshCw, Table2, Terminal } from "lucide-react";
+import { useCallback, useEffect, useRef, useState, type FormEvent, type KeyboardEvent, type PointerEvent } from "react";
+import { Database, Download, Play, RefreshCw, Table2, Terminal, Trash2 } from "lucide-react";
 import type { SqliteQueryResult, SqliteTableInfo, SqliteTableRows } from "../../../shared/types/api";
 import { api, errorMessage } from "../../api/client";
+import { useConfirm } from "../../context/ConfirmContext";
 import { useToast } from "../../context/ToastContext";
 import { cx } from "../../utils/cx";
 import {
@@ -21,6 +22,7 @@ import "./SqliteTabView.scss";
 
 interface SqliteTabViewProps {
   projectId: string;
+  projectName: string;
 }
 
 type SqliteMode = "browse" | "query";
@@ -31,8 +33,43 @@ const MODE_OPTIONS: readonly SegmentedOption<SqliteMode>[] = [
   { value: "query", label: "SQL Runner" },
 ];
 
-export function SqliteTabView({ projectId }: SqliteTabViewProps) {
+const SQL_EDITOR_HEIGHT_STORAGE_KEY = "cronbase.sqlEditorHeight";
+const DEFAULT_SQL_EDITOR_HEIGHT = 228;
+const MIN_SQL_EDITOR_HEIGHT = 92;
+const KEYBOARD_RESIZE_STEP = 16;
+const KEYBOARD_RESIZE_STEP_LARGE = 48;
+
+function maxSqlEditorHeight(): number {
+  if (typeof window === "undefined") return 640;
+  return Math.max(MIN_SQL_EDITOR_HEIGHT + 80, Math.round(window.innerHeight * 0.6));
+}
+
+function clampSqlEditorHeight(height: number): number {
+  return Math.min(maxSqlEditorHeight(), Math.max(MIN_SQL_EDITOR_HEIGHT, Math.round(height)));
+}
+
+function readSqlEditorHeight(): number {
+  try {
+    const raw = Number(localStorage.getItem(SQL_EDITOR_HEIGHT_STORAGE_KEY));
+    if (Number.isFinite(raw) && raw >= MIN_SQL_EDITOR_HEIGHT) return clampSqlEditorHeight(raw);
+  } catch {
+    return DEFAULT_SQL_EDITOR_HEIGHT;
+  }
+  return DEFAULT_SQL_EDITOR_HEIGHT;
+}
+
+function databaseFileName(projectName: string): string {
+  const base = projectName
+    .trim()
+    .replace(/[\\/:*?"<>|]+/g, "-")
+    .replace(/\s+/g, "-")
+    .replace(/^[.-]+|[.-]+$/g, "");
+  return `${base || "project"}.sqlite`;
+}
+
+export function SqliteTabView({ projectId, projectName }: SqliteTabViewProps) {
   const toast = useToast();
+  const confirm = useConfirm();
   const [tables, setTables] = useState<SqliteTableInfo[]>([]);
   const [selectedTable, setSelectedTable] = useState<string | null>(null);
   const [tableRows, setTableRows] = useState<SqliteTableRows | null>(null);
@@ -40,10 +77,70 @@ export function SqliteTabView({ projectId }: SqliteTabViewProps) {
   const [loadingTables, setLoadingTables] = useState(true);
 
   const [sqlInput, setSqlInput] = useState("SELECT name, type FROM sqlite_master WHERE type = 'table';");
+  const sqlInputRef = useRef<HTMLTextAreaElement>(null);
+  const [selectedSql, setSelectedSql] = useState("");
   const [queryResult, setQueryResult] = useState<SqliteQueryResult | null>(null);
   const [queryOffset, setQueryOffset] = useState(0);
   const [runningQuery, setRunningQuery] = useState(false);
+  const [downloading, setDownloading] = useState(false);
   const [mode, setMode] = useState<SqliteMode>("browse");
+
+  const [editorHeight, setEditorHeight] = useState<number>(readSqlEditorHeight);
+  const [resizingEditor, setResizingEditor] = useState(false);
+  const editorDragRef = useRef<{ startY: number; startHeight: number } | null>(null);
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(SQL_EDITOR_HEIGHT_STORAGE_KEY, String(editorHeight));
+    } catch {
+      return;
+    }
+  }, [editorHeight]);
+
+  useEffect(() => {
+    const onResize = () => setEditorHeight((current) => clampSqlEditorHeight(current));
+    window.addEventListener("resize", onResize);
+    return () => window.removeEventListener("resize", onResize);
+  }, []);
+
+  const handleEditorResizePointerDown = useCallback(
+    (event: PointerEvent<HTMLDivElement>) => {
+      event.preventDefault();
+      event.currentTarget.setPointerCapture(event.pointerId);
+      editorDragRef.current = { startY: event.clientY, startHeight: editorHeight };
+      setResizingEditor(true);
+    },
+    [editorHeight],
+  );
+
+  const handleEditorResizePointerMove = useCallback((event: PointerEvent<HTMLDivElement>) => {
+    const drag = editorDragRef.current;
+    if (!drag) return;
+    setEditorHeight(clampSqlEditorHeight(drag.startHeight + event.clientY - drag.startY));
+  }, []);
+
+  const handleEditorResizePointerUp = useCallback((event: PointerEvent<HTMLDivElement>) => {
+    if (!editorDragRef.current) return;
+    editorDragRef.current = null;
+    setResizingEditor(false);
+    if (event.currentTarget.hasPointerCapture(event.pointerId)) {
+      event.currentTarget.releasePointerCapture(event.pointerId);
+    }
+  }, []);
+
+  const handleEditorResizeKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
+    const step = event.shiftKey ? KEYBOARD_RESIZE_STEP_LARGE : KEYBOARD_RESIZE_STEP;
+    if (event.key === "ArrowUp") {
+      event.preventDefault();
+      setEditorHeight((current) => clampSqlEditorHeight(current - step));
+    } else if (event.key === "ArrowDown") {
+      event.preventDefault();
+      setEditorHeight((current) => clampSqlEditorHeight(current + step));
+    } else if (event.key === "Home") {
+      event.preventDefault();
+      setEditorHeight(DEFAULT_SQL_EDITOR_HEIGHT);
+    }
+  };
 
   useEffect(() => {
     setOffset(0);
@@ -91,9 +188,21 @@ export function SqliteTabView({ projectId }: SqliteTabViewProps) {
     void loadTableData(selectedTable, offset);
   }, [selectedTable, offset, loadTableData]);
 
+  const updateSelection = (target: HTMLTextAreaElement) => {
+    setSelectedSql(target.value.slice(target.selectionStart, target.selectionEnd));
+  };
+
+  const readActiveSql = () => {
+    const textarea = sqlInputRef.current;
+    if (textarea && textarea.selectionStart !== textarea.selectionEnd) {
+      return textarea.value.slice(textarea.selectionStart, textarea.selectionEnd);
+    }
+    return sqlInput;
+  };
+
   const handleRunQuery = async (event?: FormEvent) => {
     event?.preventDefault();
-    const trimmed = sqlInput.trim();
+    const trimmed = readActiveSql().trim();
     if (!trimmed || runningQuery) return;
 
     setRunningQuery(true);
@@ -119,7 +228,52 @@ export function SqliteTabView({ projectId }: SqliteTabViewProps) {
     }
   };
 
+  const handleDropAllTables = async () => {
+    const approved = await confirm({
+      title: "Drop all tables?",
+      message:
+        "All tables and their data in this project's SQLite database will be permanently deleted. This cannot be undone.",
+      confirmLabel: "Drop all tables",
+      tone: "danger",
+    });
+    if (!approved) return;
+
+    try {
+      const { dropped } = await api.sqlite.dropAllTables(projectId);
+      toast.success(dropped === 0 ? "No tables to drop" : `Dropped ${dropped} ${dropped === 1 ? "table" : "tables"}`);
+      setSelectedTable(null);
+      setTableRows(null);
+      setOffset(0);
+      setQueryResult(null);
+      setQueryOffset(0);
+      await loadTables();
+    } catch (error) {
+      toast.error(errorMessage(error));
+    }
+  };
+
+  const handleDownload = async () => {
+    if (downloading) return;
+    setDownloading(true);
+    try {
+      const blob = await api.sqlite.download(projectId);
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = databaseFileName(projectName);
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      window.setTimeout(() => URL.revokeObjectURL(url), 0);
+    } catch (error) {
+      toast.error(errorMessage(error));
+    } finally {
+      setDownloading(false);
+    }
+  };
+
   const activeTableInfo = tables.find((t) => t.name === selectedTable) ?? null;
+  const activeSql = selectedSql.length > 0 ? selectedSql : sqlInput;
 
   return (
     <SplitPane
@@ -133,7 +287,22 @@ export function SqliteTabView({ projectId }: SqliteTabViewProps) {
         </>
       }
       sideActions={
-        <IconButton size="xs" label="Refresh tables" icon={<RefreshCw size={13} />} onClick={() => void loadTables()} />
+        <>
+          <IconButton
+            size="xs"
+            label="Refresh tables"
+            icon={<RefreshCw size={13} />}
+            onClick={() => void loadTables()}
+          />
+          <IconButton
+            size="xs"
+            tone="danger"
+            label="Drop all tables"
+            icon={<Trash2 size={13} />}
+            disabled={tables.length === 0}
+            onClick={() => void handleDropAllTables()}
+          />
+        </>
       }
       side={
         loadingTables ? (
@@ -184,6 +353,17 @@ export function SqliteTabView({ projectId }: SqliteTabViewProps) {
             ))}
           </div>
         )}
+
+        <Button
+          className="sqlite-tab__download"
+          variant="secondary"
+          size="sm"
+          icon={<Download size={13} />}
+          loading={downloading}
+          onClick={() => void handleDownload()}
+        >
+          Download
+        </Button>
       </header>
 
       {mode === "browse" ? (
@@ -227,12 +407,19 @@ export function SqliteTabView({ projectId }: SqliteTabViewProps) {
         </div>
       ) : (
         <div className="sqlite-tab__runner">
-          <form className="sql-box" onSubmit={(event) => void handleRunQuery(event)}>
+          <form className="sql-box" style={{ height: editorHeight }} onSubmit={(event) => void handleRunQuery(event)}>
             <textarea
+              ref={sqlInputRef}
               className="sql-box__textarea"
-              rows={4}
+              rows={8}
               value={sqlInput}
-              onChange={(event) => setSqlInput(event.target.value)}
+              onChange={(event) => {
+                setSqlInput(event.target.value);
+                updateSelection(event.target);
+              }}
+              onSelect={(event) => updateSelection(event.currentTarget)}
+              onKeyUp={(event) => updateSelection(event.currentTarget)}
+              onMouseUp={(event) => updateSelection(event.currentTarget)}
               onKeyDown={handleSqlKeyDown}
               placeholder="SELECT * FROM ..."
               aria-label="SQL query"
@@ -248,19 +435,38 @@ export function SqliteTabView({ projectId }: SqliteTabViewProps) {
                 size="sm"
                 icon={<Play size={12} fill="currentColor" />}
                 loading={runningQuery}
-                disabled={!sqlInput.trim()}
+                disabled={!activeSql.trim()}
               >
-                {runningQuery ? "Executing…" : "Execute"}
+                {runningQuery ? "Executing…" : selectedSql.length > 0 ? "Execute selection" : "Execute"}
               </Button>
             </div>
           </form>
+
+          <div
+            className={cx("sqlite-tab__editor-resizer", resizingEditor && "sqlite-tab__editor-resizer--active")}
+            role="separator"
+            aria-orientation="horizontal"
+            aria-label="Resize SQL editor"
+            aria-valuenow={editorHeight}
+            aria-valuemin={MIN_SQL_EDITOR_HEIGHT}
+            aria-valuemax={maxSqlEditorHeight()}
+            tabIndex={0}
+            title="Drag to resize · Double-click to reset"
+            onPointerDown={handleEditorResizePointerDown}
+            onPointerMove={handleEditorResizePointerMove}
+            onPointerUp={handleEditorResizePointerUp}
+            onPointerCancel={handleEditorResizePointerUp}
+            onDoubleClick={() => setEditorHeight(DEFAULT_SQL_EDITOR_HEIGHT)}
+            onKeyDown={handleEditorResizeKeyDown}
+          />
 
           {queryResult ? (
             <div className="sql-result">
               {queryResult.kind === "changes" ? (
                 <div className="sql-result__changes">
-                  Statement executed in <strong>{queryResult.durationMs} ms</strong> · Rows affected:{" "}
-                  <strong>{queryResult.changes}</strong>
+                  <strong>{queryResult.statementCount}</strong>{" "}
+                  {queryResult.statementCount === 1 ? "statement" : "statements"} executed in{" "}
+                  <strong>{queryResult.durationMs} ms</strong> · Rows affected: <strong>{queryResult.changes}</strong>
                   {queryResult.lastInsertRowid !== null && (
                     <>
                       {" "}
@@ -272,6 +478,9 @@ export function SqliteTabView({ projectId }: SqliteTabViewProps) {
                 <>
                   <div className="sql-result__header">
                     <span>
+                      {queryResult.statementCount > 1
+                        ? `${queryResult.statementCount.toLocaleString()} statements · `
+                        : ""}
                       {queryResult.rows.length.toLocaleString()} {queryResult.rows.length === 1 ? "row" : "rows"} in{" "}
                       {queryResult.durationMs} ms
                       {queryResult.truncated ? " (truncated to 1,000 rows)" : ""}

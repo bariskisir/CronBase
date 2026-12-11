@@ -243,7 +243,7 @@ export function AppLayout() {
               />
             )}
             {activeTab === "env" && <EnvVarsTabView projectId={project.id} />}
-            {activeTab === "sqlite" && <SqliteTabView projectId={project.id} />}
+            {activeTab === "sqlite" && <SqliteTabView projectId={project.id} projectName={project.name} />}
             {activeTab === "logs" && <LogsTabView projectId={project.id} activeRunId={activeRunId} />}
             {activeTab === "settings" && (
               <ProjectSettingsTabView

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState, type KeyboardEvent, type PointerEvent } from "react";
 import { LogOut, Moon, PanelLeftClose, PanelLeftOpen, Plus, Search, Settings, Sun, X } from "lucide-react";
 import type { ProjectSummary } from "../../../shared/types/api";
 import { useAuth } from "../../context/AuthContext";
@@ -36,6 +36,32 @@ const STATUS_LABEL: Record<DotStatus, string> = {
   idle: "Idle",
 };
 
+const WIDTH_STORAGE_KEY = "cronbase.sidebarWidth";
+const DEFAULT_SIDEBAR_WIDTH = 248;
+const MIN_SIDEBAR_WIDTH = 180;
+const MAX_SIDEBAR_WIDTH = 480;
+const KEYBOARD_RESIZE_STEP = 16;
+const KEYBOARD_RESIZE_STEP_LARGE = 48;
+
+function maxSidebarWidth(): number {
+  if (typeof window === "undefined") return MAX_SIDEBAR_WIDTH;
+  return Math.min(MAX_SIDEBAR_WIDTH, Math.round(window.innerWidth * 0.5));
+}
+
+function clampSidebarWidth(width: number): number {
+  return Math.min(maxSidebarWidth(), Math.max(MIN_SIDEBAR_WIDTH, Math.round(width)));
+}
+
+function readSavedSidebarWidth(): number | null {
+  try {
+    const raw = Number(localStorage.getItem(WIDTH_STORAGE_KEY));
+    if (Number.isFinite(raw) && raw > 0) return clampSidebarWidth(raw);
+  } catch {
+    return null;
+  }
+  return null;
+}
+
 export function Sidebar({
   projects,
   loading,
@@ -54,6 +80,64 @@ export function Sidebar({
   const [filter, setFilter] = useState("");
   const collapsed = collapsedPreference && !drawerMode;
 
+  const sidebarRef = useRef<HTMLElement>(null);
+  const [customWidth, setCustomWidth] = useState<number | null>(readSavedSidebarWidth);
+  const [resizing, setResizing] = useState(false);
+  const dragRef = useRef<{ startX: number; startWidth: number } | null>(null);
+
+  useEffect(() => {
+    try {
+      if (customWidth === null) localStorage.removeItem(WIDTH_STORAGE_KEY);
+      else localStorage.setItem(WIDTH_STORAGE_KEY, String(customWidth));
+    } catch {
+      return;
+    }
+  }, [customWidth]);
+
+  useEffect(() => {
+    const onResize = () => setCustomWidth((current) => (current === null ? current : clampSidebarWidth(current)));
+    window.addEventListener("resize", onResize);
+    return () => window.removeEventListener("resize", onResize);
+  }, []);
+
+  const handleResizePointerDown = (event: PointerEvent<HTMLDivElement>) => {
+    event.preventDefault();
+    event.currentTarget.setPointerCapture(event.pointerId);
+    dragRef.current = {
+      startX: event.clientX,
+      startWidth: sidebarRef.current?.getBoundingClientRect().width ?? DEFAULT_SIDEBAR_WIDTH,
+    };
+    setResizing(true);
+  };
+
+  const handleResizePointerMove = (event: PointerEvent<HTMLDivElement>) => {
+    const drag = dragRef.current;
+    if (!drag) return;
+    setCustomWidth(clampSidebarWidth(drag.startWidth + event.clientX - drag.startX));
+  };
+
+  const handleResizePointerUp = (event: PointerEvent<HTMLDivElement>) => {
+    if (!dragRef.current) return;
+    dragRef.current = null;
+    setResizing(false);
+    if (event.currentTarget.hasPointerCapture(event.pointerId)) {
+      event.currentTarget.releasePointerCapture(event.pointerId);
+    }
+  };
+
+  const handleResizeKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
+    const step = event.shiftKey ? KEYBOARD_RESIZE_STEP_LARGE : KEYBOARD_RESIZE_STEP;
+    if (event.key === "ArrowLeft" || event.key === "ArrowRight") {
+      event.preventDefault();
+      const currentWidth = sidebarRef.current?.getBoundingClientRect().width ?? DEFAULT_SIDEBAR_WIDTH;
+      const delta = event.key === "ArrowRight" ? step : -step;
+      setCustomWidth(clampSidebarWidth(currentWidth + delta));
+    } else if (event.key === "Home") {
+      event.preventDefault();
+      setCustomWidth(null);
+    }
+  };
+
   const filteredProjects = useMemo(() => {
     const query = filter.trim().toLowerCase();
     if (!query) return projects;
@@ -62,7 +146,7 @@ export function Sidebar({
 
   useEffect(() => {
     if (!drawerMode || !mobileOpen) return;
-    const onKey = (event: KeyboardEvent) => {
+    const onKey = (event: globalThis.KeyboardEvent) => {
       if (event.key === "Escape") onCloseMobile();
     };
     window.addEventListener("keydown", onKey);
@@ -76,12 +160,15 @@ export function Sidebar({
       {drawerMode && mobileOpen && <div className="sidebar-scrim" onClick={onCloseMobile} aria-hidden="true" />}
 
       <aside
+        ref={sidebarRef}
         className={cx(
           "sidebar",
           collapsed && "sidebar--collapsed",
           drawerMode && "sidebar--drawer",
           drawerMode && mobileOpen && "sidebar--drawer-open",
+          resizing && "sidebar--resizing",
         )}
+        style={!collapsed && !drawerMode && customWidth !== null ? { width: customWidth } : undefined}
         aria-label="Projects sidebar"
         aria-hidden={drawerMode && !mobileOpen ? true : undefined}
         inert={drawerMode && !mobileOpen ? true : undefined}
@@ -206,6 +293,26 @@ export function Sidebar({
             onClick={() => void logout()}
           />
         </div>
+
+        {!collapsed && !drawerMode && (
+          <div
+            className={cx("sidebar__resizer", resizing && "sidebar__resizer--active")}
+            role="separator"
+            aria-orientation="vertical"
+            aria-label="Resize sidebar"
+            aria-valuenow={customWidth ?? DEFAULT_SIDEBAR_WIDTH}
+            aria-valuemin={MIN_SIDEBAR_WIDTH}
+            aria-valuemax={maxSidebarWidth()}
+            tabIndex={0}
+            title="Drag to resize · Double-click to reset"
+            onPointerDown={handleResizePointerDown}
+            onPointerMove={handleResizePointerMove}
+            onPointerUp={handleResizePointerUp}
+            onPointerCancel={handleResizePointerUp}
+            onDoubleClick={() => setCustomWidth(null)}
+            onKeyDown={handleResizeKeyDown}
+          />
+        )}
       </aside>
     </>
   );

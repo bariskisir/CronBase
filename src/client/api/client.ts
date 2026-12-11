@@ -19,6 +19,7 @@ import type {
   SchedulePreview,
   SecretKeyResponse,
   SessionResponse,
+  SqliteDropAllTablesResult,
   SqliteQueryResult,
   SqliteTableInfo,
   SqliteTableRows,
@@ -154,6 +155,31 @@ async function request<T>(method: HttpMethod, path: string, body?: unknown, allo
   return payload as T;
 }
 
+async function requestBlob(path: string, allowRefresh = true): Promise<Blob> {
+  const headers: Record<string, string> = {};
+  if (accessToken) headers.Authorization = `Bearer ${accessToken}`;
+
+  const response = await fetch(`/api${path}`, { headers });
+
+  if (response.status === 401 && allowRefresh) {
+    const refreshed = await tryRefreshTokens();
+    if (refreshed) return requestBlob(path, false);
+    clearAuthTokens();
+    unauthorizedHandler?.();
+  }
+
+  if (!response.ok) {
+    const payload: unknown = await response.json().catch(() => null);
+    const message =
+      payload && typeof payload === "object" && "error" in payload && typeof payload.error === "string"
+        ? payload.error
+        : `Request failed (${response.status})`;
+    throw new ApiError(response.status, message);
+  }
+
+  return response.blob();
+}
+
 const enc = encodeURIComponent;
 
 export const api = {
@@ -280,6 +306,9 @@ export const api = {
       ),
     query: (projectId: string, sql: string) =>
       request<SqliteQueryResult>("POST", `/projects/${enc(projectId)}/sqlite/query`, { sql }),
+    dropAllTables: (projectId: string) =>
+      request<SqliteDropAllTablesResult>("DELETE", `/projects/${enc(projectId)}/sqlite/tables`),
+    download: (projectId: string) => requestBlob(`/projects/${enc(projectId)}/sqlite/download`),
   },
 };
 

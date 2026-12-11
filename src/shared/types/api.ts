@@ -228,6 +228,10 @@ export interface SqliteTableRows {
   offset: number;
 }
 
+export interface SqliteDropAllTablesResult {
+  dropped: number;
+}
+
 export interface SqliteQueryRequest {
   sql: string;
 }
@@ -239,12 +243,14 @@ export type SqliteQueryResult =
       rows: Record<string, SqlValue>[];
       truncated: boolean;
       durationMs: number;
+      statementCount: number;
     }
   | {
       kind: "changes";
       changes: number;
       lastInsertRowid: number | null;
       durationMs: number;
+      statementCount: number;
     };
 
 export interface ApiErrorResponse {

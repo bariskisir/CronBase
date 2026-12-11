@@ -1,4 +1,13 @@
-import { useCallback, useEffect, useState, type FormEvent, type KeyboardEvent } from "react";
+import {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type FormEvent,
+  type KeyboardEvent,
+  type TextareaHTMLAttributes,
+} from "react";
 import { Check, Copy, Eye, EyeOff, Pencil, Plus, Trash2, X } from "lucide-react";
 import type { EnvVar } from "../../../shared/types/api";
 import { api, errorMessage } from "../../api/client";
@@ -11,6 +20,33 @@ import "./EnvVarsTabView.scss";
 
 interface EnvVarsTabViewProps {
   projectId: string;
+}
+
+const MAX_VALUE_ROWS = 5;
+
+type EnvValueTextareaProps = Omit<TextareaHTMLAttributes<HTMLTextAreaElement>, "rows" | "className">;
+
+/** Textarea that grows with its content and stops at five visible lines. */
+function EnvValueTextarea({ value, ...rest }: EnvValueTextareaProps) {
+  const ref = useRef<HTMLTextAreaElement>(null);
+
+  useLayoutEffect(() => {
+    const textarea = ref.current;
+    if (!textarea) return;
+
+    textarea.style.height = "auto";
+    const style = window.getComputedStyle(textarea);
+    const lineHeight = Number.parseFloat(style.lineHeight) || 19;
+    const padding = Number.parseFloat(style.paddingTop) + Number.parseFloat(style.paddingBottom);
+    const border = Number.parseFloat(style.borderTopWidth) + Number.parseFloat(style.borderBottomWidth);
+    const maxHeight = Math.round(lineHeight * MAX_VALUE_ROWS + padding + border);
+    const contentHeight = textarea.scrollHeight + border;
+
+    textarea.style.height = `${Math.min(contentHeight, maxHeight)}px`;
+    textarea.style.overflowY = contentHeight > maxHeight ? "auto" : "hidden";
+  }, [value]);
+
+  return <textarea ref={ref} className="env-value-textarea" rows={1} value={value} {...rest} />;
 }
 
 export function EnvVarsTabView({ projectId }: EnvVarsTabViewProps) {
@@ -107,6 +143,23 @@ export function EnvVarsTabView({ projectId }: EnvVarsTabViewProps) {
     }
   };
 
+  const handleEditValueKeyDown = (event: KeyboardEvent<HTMLTextAreaElement>, id: string) => {
+    if (event.key === "Escape") {
+      event.preventDefault();
+      setEditingId(null);
+    } else if ((event.ctrlKey || event.metaKey) && event.key === "Enter") {
+      event.preventDefault();
+      void handleSaveEdit(id);
+    }
+  };
+
+  const handleNewValueKeyDown = (event: KeyboardEvent<HTMLTextAreaElement>) => {
+    if ((event.ctrlKey || event.metaKey) && event.key === "Enter") {
+      event.preventDefault();
+      event.currentTarget.form?.requestSubmit();
+    }
+  };
+
   const handleDelete = async (item: EnvVar) => {
     const approved = await confirm({
       title: `Delete ${item.key}?`,
@@ -155,12 +208,12 @@ export function EnvVarsTabView({ projectId }: EnvVarsTabViewProps) {
               onChange={(event) => setNewKey(event.target.value)}
               required
             />
-            <TextInput
-              mono
+            <EnvValueTextarea
               placeholder="Value"
               aria-label="Variable value"
               value={newValue}
               onChange={(event) => setNewValue(event.target.value)}
+              onKeyDown={handleNewValueKeyDown}
             />
             <Button
               type="submit"
@@ -198,11 +251,10 @@ export function EnvVarsTabView({ projectId }: EnvVarsTabViewProps) {
                         placeholder="Key"
                         aria-label="Edit variable key"
                       />
-                      <TextInput
-                        mono
+                      <EnvValueTextarea
                         value={editValue}
                         onChange={(event) => setEditValue(event.target.value)}
-                        onKeyDown={(event) => handleEditKeyDown(event, item.id)}
+                        onKeyDown={(event) => handleEditValueKeyDown(event, item.id)}
                         placeholder="Value"
                         aria-label="Edit variable value"
                         autoFocus

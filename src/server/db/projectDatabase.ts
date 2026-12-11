@@ -9,7 +9,7 @@ import type {
 } from "../../shared/types/api.js";
 import { projectDatabasePath } from "../config/paths.js";
 import { asNumber, asString } from "./rowMapping.js";
-import { executeStatement, openProjectDatabase, quoteIdentifier } from "./sqliteExecutor.js";
+import { executeScript, openProjectDatabase, quoteIdentifier } from "./sqliteExecutor.js";
 
 const MAX_QUERY_ROWS = 1000;
 
@@ -55,6 +55,12 @@ export const projectDatabase = {
     }
   },
 
+  checkpoint(projectId: string): void {
+    withDatabase(projectId, (db) => {
+      db.exec("PRAGMA wal_checkpoint(TRUNCATE);");
+    });
+  },
+
   listTables(projectId: string): SqliteTableInfo[] {
     return withDatabase(projectId, (db) => {
       const tables = db
@@ -86,6 +92,36 @@ export const projectDatabase = {
     });
   },
 
+  dropAllTables(projectId: string): number {
+    return withDatabase(projectId, (db) => {
+      const tables = db
+        .prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%' ORDER BY name")
+        .all()
+        .map((row) => asString(row.name));
+
+      // Dropping parent tables before children would trip immediate foreign key
+      // checks, so disable them for the duration of the transaction.
+      db.exec("PRAGMA foreign_keys = OFF;");
+      let inTransaction = false;
+      try {
+        db.exec("BEGIN IMMEDIATE;");
+        inTransaction = true;
+        for (const name of tables) {
+          db.exec(`DROP TABLE IF EXISTS ${quoteIdentifier(name)};`);
+        }
+        db.exec("COMMIT;");
+        inTransaction = false;
+      } catch (error) {
+        if (inTransaction) db.exec("ROLLBACK;");
+        throw error;
+      } finally {
+        db.exec("PRAGMA foreign_keys = ON;");
+      }
+
+      return tables.length;
+    });
+  },
+
   readTable(projectId: string, table: string, limit: number, offset: number): SqliteTableRows {
     return withDatabase(projectId, (db) => {
       const quoted = quoteIdentifier(table);
@@ -107,7 +143,7 @@ export const projectDatabase = {
   runQuery(projectId: string, sql: string): SqliteQueryResult {
     return withDatabase(projectId, (db) => {
       const startedAt = performance.now();
-      const result = executeStatement(db, sql);
+      const { result, statementCount } = executeScript(db, sql);
       const durationMs = Math.round((performance.now() - startedAt) * 100) / 100;
 
       if (result.kind === "rows") {
@@ -117,9 +153,10 @@ export const projectDatabase = {
           rows: normalizeRows(result.rows.slice(0, MAX_QUERY_ROWS)),
           truncated: result.rows.length > MAX_QUERY_ROWS,
           durationMs,
+          statementCount,
         };
       }
-      return { ...result, durationMs };
+      return { ...result, durationMs, statementCount };
     });
   },
 };

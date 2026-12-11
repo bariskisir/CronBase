@@ -14,6 +14,63 @@
     @include mono($text-xs);
   }
 
+  // Once column widths are measured, switch to a fixed layout so the resize
+  // handles can also make columns narrower than their content.
+  &__table--resizable {
+    table-layout: fixed;
+    min-width: 0;
+  }
+
+  &__column-label {
+    display: block;
+    overflow: hidden;
+    padding-right: $space-2;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  &__resizer {
+    position: absolute;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    width: 9px;
+    cursor: col-resize;
+    touch-action: none;
+    user-select: none;
+
+    &::after {
+      content: "";
+      position: absolute;
+      top: 7px;
+      right: 2px;
+      bottom: 7px;
+      width: 2px;
+      border-radius: $radius-full;
+      background: transparent;
+      transition: background-color $duration-fast ease;
+    }
+
+    &:hover::after,
+    &:focus-visible::after {
+      background: var(--accent);
+    }
+
+    &:focus-visible {
+      outline: none;
+      box-shadow: none;
+    }
+  }
+
+  th:hover &__resizer::after {
+    background: var(--border-strong);
+  }
+
+  th:hover &__resizer:hover::after,
+  th:hover &__resizer:focus-visible::after {
+    background: var(--accent);
+  }
+
   th,
   td {
     max-width: 420px;
@@ -38,6 +95,12 @@
     font-family: $font-sans;
     font-size: $text-xs;
     font-weight: 600;
+  }
+
+  // Resizable columns may exceed the default cell cap.
+  &__table--resizable th,
+  &__table--resizable td {
+    max-width: none;
   }
 
   tbody tr:hover td {

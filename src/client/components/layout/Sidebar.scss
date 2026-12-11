@@ -1,6 +1,7 @@
 @use "../../styles/mixins" as *;
 
 .sidebar {
+  position: relative;
   display: flex;
   flex-direction: column;
   width: $sidebar-width;
@@ -9,6 +10,11 @@
   border-right: 1px solid var(--border);
   background: var(--bg-shell);
   transition: width $duration-base $ease-out;
+
+  &--resizing {
+    transition: none;
+    user-select: none;
+  }
 
   &--collapsed {
     width: $sidebar-collapsed-width;
@@ -104,6 +110,13 @@
   &--collapsed &__list {
     align-items: center;
     gap: $space-1;
+    padding: $space-1-5 $space-1;
+    overflow-x: hidden;
+    scrollbar-width: none;
+
+    &::-webkit-scrollbar {
+      display: none;
+    }
   }
 
   &__empty {
@@ -214,6 +227,43 @@
 
     .sidebar__logout {
       margin-left: 0;
+    }
+  }
+
+  &__resizer {
+    position: absolute;
+    top: 0;
+    right: -4px;
+    bottom: 0;
+    z-index: 2;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 9px;
+    cursor: col-resize;
+    touch-action: none;
+
+    &::after {
+      content: "";
+      width: 3px;
+      height: 36px;
+      border-radius: $radius-full;
+      background: transparent;
+      transition:
+        background-color $duration-fast ease,
+        height $duration-fast ease;
+    }
+
+    &:hover::after,
+    &:focus-visible::after,
+    &--active::after {
+      height: 56px;
+      background: var(--accent);
+    }
+
+    &:focus-visible {
+      outline: none;
+      box-shadow: none;
     }
   }
 
